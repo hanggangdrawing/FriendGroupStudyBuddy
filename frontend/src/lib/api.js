@@ -20,3 +20,8 @@ export const me = (token) => request("/auth/me", { token });
 
 export const questions = (category, limit = 10) =>
   request(`/study/questions?category=${encodeURIComponent(category)}&limit=${limit}`);
+
+export const saveAttempts = (answers, token) =>
+  request("/study/attempts", { method: "POST", body: { answers }, token });
+
+export const progress = (token) => request("/study/progress", { token });

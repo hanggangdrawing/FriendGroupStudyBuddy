@@ -357,13 +357,5 @@ export const CSE_CATEGORIES = [
   { id: "general",    title: "General Information", icon: "search",   tone: "terra", total: 240 },
 ];
 
-export const USER_MASTERY = {
-  numerical:  { unlocked: 0, masteredPct: 0 },
-  analytical: { unlocked: 0, masteredPct: 0 },
-  verbal:     { unlocked: 0, masteredPct: 0 },
-  clerical:   { unlocked: 0, masteredPct: 0 },
-  general:    { unlocked: 0, masteredPct: 0 },
-};
-
 export const findCategory = (id) => CSE_CATEGORIES.find((c) => c.id === id);
 
