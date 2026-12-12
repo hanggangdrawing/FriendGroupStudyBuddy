@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import IconButton from "../../components/ui/IconButton";
 import { findCategory } from "../../data/seed";
-import { questions as fetchQuestions } from "../../lib/api";
+import { questions as fetchQuestions, saveAttempts } from "../../lib/api";
+import { getStoredToken } from "../../lib/useUser";
 
 const QUESTION_COUNT = 10;
 
@@ -17,7 +18,9 @@ export default function QuizScreen() {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState(null);
   const [score, setScore] = useState(0);
+  const [answers, setAnswers] = useState([]);
   const [done, setDone] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const load = useCallback(async () => {
     setQuestions(null);
@@ -25,7 +28,9 @@ export default function QuizScreen() {
     setIndex(0);
     setPicked(null);
     setScore(0);
+    setAnswers([]);
     setDone(false);
+    setSaveFailed(false);
     try {
       setQuestions(await fetchQuestions(categoryId, QUESTION_COUNT));
     } catch {
@@ -54,7 +59,9 @@ export default function QuizScreen() {
   const pick = (choiceIndex) => {
     if (picked !== null) return;
     setPicked(choiceIndex);
-    if (choiceIndex === current.answer_index) setScore((s) => s + 1);
+    const correct = choiceIndex === current.answer_index;
+    if (correct) setScore((s) => s + 1);
+    setAnswers((rows) => [...rows, { question_id: current.id, correct }]);
   };
 
   const next = () => {
@@ -63,6 +70,11 @@ export default function QuizScreen() {
       setPicked(null);
     } else {
       setDone(true);
+      // Offline demo has no token; progress is simply not recorded.
+      const token = getStoredToken();
+      if (token) {
+        saveAttempts(answers, token).catch(() => setSaveFailed(true));
+      }
     }
   };
 
@@ -182,6 +194,11 @@ export default function QuizScreen() {
             <div style={{ fontSize: 13, color: "var(--ink-mute)", marginTop: 4 }}>
               {Math.round((score / questions.length) * 100)}% · {verdict(score, questions.length)}
             </div>
+            {saveFailed && (
+              <div style={{ fontSize: 11, color: "var(--ink-mute)", marginTop: 8 }}>
+                Progress couldn't be saved — your score is still above.
+              </div>
+            )}
             <button onClick={load} style={{ ...primaryButton, width: "100%", marginTop: 22 }}>
               Try again
             </button>

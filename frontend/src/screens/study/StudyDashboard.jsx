@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import Avatar from "../../components/ui/Avatar";
@@ -6,11 +7,22 @@ import Icon from "../../components/ui/Icon";
 import SectionHead from "../../components/ui/SectionHead";
 import {
   DECKS, NOTES, ALBUM, SEED_POLLS, findFriend,
-  CSE_CATEGORIES, USER_MASTERY,
+  CSE_CATEGORIES,
 } from "../../data/seed";
+import { progress } from "../../lib/api";
+import { getStoredToken } from "../../lib/useUser";
 
 export default function StudyDashboard() {
   const navigate = useNavigate();
+  const [mastery, setMastery] = useState({});
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) return;
+    progress(token)
+      .then((rows) => setMastery(Object.fromEntries(rows.map((r) => [r.category, r]))))
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="paper-bg" style={{ width: "100%", minHeight: "100%" }}>
@@ -87,7 +99,7 @@ export default function StudyDashboard() {
           <CategoryCard
             key={cat.id}
             cat={cat}
-            unlocked={USER_MASTERY[cat.id]?.unlocked ?? 0}
+            unlocked={mastery[cat.id]?.unlocked ?? 0}
             spanBoth={i === CSE_CATEGORIES.length - 1}
             index={i}
             onClick={() => navigate(`/study/${cat.id}`)}
@@ -105,7 +117,7 @@ export default function StudyDashboard() {
           <MasteryRow
             key={cat.id}
             cat={cat}
-            pct={USER_MASTERY[cat.id]?.masteredPct ?? 0}
+            pct={mastery[cat.id]?.mastery_pct ?? 0}
           />
         ))}
       </div>

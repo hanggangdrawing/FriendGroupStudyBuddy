@@ -15,6 +15,10 @@ export function getStoredUserId() {
   return getStoredUser()?.id ?? null;
 }
 
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
 export function saveSession(token, user) {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
   if (token) localStorage.setItem(TOKEN_KEY, token);
