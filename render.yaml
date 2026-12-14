@@ -14,8 +14,10 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: http://localhost:5173,https://localhost,capacitor://localhost
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
       - key: AI_MODEL
-        value: gpt-4o-mini
+        value: gemini-3.5-flash-lite
       # Set this in the dashboard to enable real AI; empty = local fallback.
       - key: AI_API_KEY
         sync: false
