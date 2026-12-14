@@ -1,1 +1,5 @@
 docs
+.env
+node_modules/
+.neon
+.env.local

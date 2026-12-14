@@ -7,6 +7,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# `neon init` writes the linked database credentials to the repo-root .env.local.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env.local")
 load_dotenv()
 
 

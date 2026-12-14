@@ -116,7 +116,12 @@ Since learning GitHub is also a goal:
 
 ## 🚀 Run It Locally
 
-### Backend (FastAPI + SQLite)
+### Backend (FastAPI + SQLite or Neon)
+
+The app is linked to Neon project `snowy-paper-69686101`; `neon init` wrote the
+credentials to `.env.local` (git-ignored) and `backend/config.py` loads them first, so
+the API talks to Neon out of the box. Delete `.env.local` to fall back to the local
+SQLite file at `backend/dev.db`.
 
 ```bash
 cd backend
@@ -130,7 +135,7 @@ Activate the virtual environment:
 ```bash
 pip install -r requirements.txt
 copy .env.example .env      # macOS / Linux: cp .env.example .env
-alembic upgrade head        # creates dev.db and applies migrations
+alembic upgrade head        # applies migrations to Neon (or creates dev.db)
 ```
 
 Back at the **repo root**, load the question bank and start the API (imports are `backend.*`):
@@ -185,20 +190,22 @@ Download the APK from the run's **Artifacts** section.
 `render.yaml` is a Render Blueprint: one free Python web service. The database lives
 outside Render, because Render's free Postgres **expires 30 days after creation**.
 
-1. Create a free Postgres at [Neon](https://neon.tech) (no expiry; wakes on demand) or
-   [Supabase](https://supabase.com). Copy its connection string — it looks like
-   `postgresql://user:pass@host/db?sslmode=require`.
-2. In the [Render dashboard](https://dashboard.render.com) choose **New → Blueprint**,
-   pick this repo, and click **Apply**. When it asks for `DATABASE_URL`, paste the
-   string from step 1. (Already applied? **Blueprint → Sync** and enter it there.)
-3. Open the service URL (e.g. `https://hanggangdrawing-api.onrender.com`) — it should
+This repo is already linked to Neon project
+[`snowy-paper-69686101`](https://console.neon.tech/app/projects/snowy-paper-69686101/).
+`neon init` stored its connection strings in `.env.local`; **never commit that file**.
+
+1. In the [Render dashboard](https://dashboard.render.com) open the Blueprint and
+   **Sync**. When it asks for `DATABASE_URL`, use the `DATABASE_URL` value from
+   `.env.local` (or **Connect** in the Neon console). `DATABASE_URL_UNPOOLED` also
+   works — migrations like a direct connection.
+2. Open the service URL (e.g. `https://hanggangdrawing-api.onrender.com`) — it should
    return `{"status":"ok"}`. Migrations and the 50-question seed run on every deploy.
-4. Point the app at it:
+3. Point the app at it:
    - GitHub → **Settings → Secrets and variables → Actions → Variables** → add
      `VITE_API_URL` with that URL. The APK workflow feeds it to `npm run build`.
    - Local dev: `VITE_API_URL=https://... npm run dev`
      (PowerShell: `$env:VITE_API_URL="https://..."; npm run dev`).
-5. If you host the frontend elsewhere, add its origin to the `CORS_ORIGINS` env var on
+4. If you host the frontend elsewhere, add its origin to the `CORS_ORIGINS` env var on
    Render (comma-separated). `https://localhost` is already there for the Capacitor APK.
 
 Free-tier limits worth knowing:
