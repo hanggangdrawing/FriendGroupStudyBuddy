@@ -6,8 +6,17 @@ from backend.database import get_db
 from backend.models.attempt import QuizAnswer
 from backend.models.question import Question
 from backend.models.user import User
-from backend.schemas.study import AttemptsIn, ProgressOut, QuestionOut
+from backend.schemas.study import (
+    AskIn,
+    AskOut,
+    AttemptsIn,
+    CardsIn,
+    CardsOut,
+    ProgressOut,
+    QuestionOut,
+)
 from backend.security import get_current_user
+from backend.services import ai
 
 router = APIRouter()
 
@@ -76,3 +85,18 @@ def get_progress(
         )
         for category, answered, correct, unlocked in rows
     ]
+
+
+@router.post("/ai/cards", response_model=CardsOut)
+def ai_cards(payload: CardsIn, current_user: User = Depends(get_current_user)):
+    try:
+        cards, mode = ai.generate_cards(payload.text, payload.count)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return CardsOut(cards=cards, mode=mode)
+
+
+@router.post("/ai/ask", response_model=AskOut)
+def ai_ask(payload: AskIn, current_user: User = Depends(get_current_user)):
+    answer, mode = ai.answer_question(payload.question, payload.context)
+    return AskOut(answer=answer, mode=mode)
