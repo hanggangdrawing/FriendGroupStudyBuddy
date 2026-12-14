@@ -4,37 +4,32 @@ import AppNavBar from "../../components/ui/AppNavBar";
 import IconButton from "../../components/ui/IconButton";
 import Icon from "../../components/ui/Icon";
 import SectionHead from "../../components/ui/SectionHead";
-import { useUser } from "../../lib/useUser";
+import { aiAsk, aiCards } from "../../lib/api";
+import { getStoredToken, useUser } from "../../lib/useUser";
 
-// Mock card generator — until backend is wired up.
-// Returns plausible-looking flashcards based on the topic so the UI is testable.
-function mockGenerateCards(topic, count) {
-  const t = topic.trim() || "general knowledge";
-  const samples = [
-    { q: `What is the core idea behind ${t}?`, a: `${t} is a concept centered on solving a recurring problem in its field. (mock answer — replace with real AI later)` },
-    { q: `Give a common pitfall when applying ${t}.`, a: `A typical mistake is treating ${t} as universal — context still matters. (mock)` },
-    { q: `Compare ${t} with a closely related idea.`, a: `${t} differs from its neighbor by emphasizing one specific tradeoff. (mock)` },
-    { q: `When would you NOT use ${t}?`, a: `When the problem is small enough that simpler approaches win. (mock)` },
-    { q: `Name one historical milestone of ${t}.`, a: `An early formalization that established the modern usage. (mock)` },
-    { q: `Cite a real-world application of ${t}.`, a: `Production systems often apply ${t} for performance or clarity gains. (mock)` },
-    { q: `What's the simplest example of ${t} in plain English?`, a: `Imagine the smallest case where ${t} produces a visible effect. (mock)` },
-    { q: `What dependency does ${t} usually have?`, a: `It typically requires one supporting concept already in place. (mock)` },
-    { q: `What metric would you measure ${t} by?`, a: `A meaningful efficiency or clarity metric specific to the use case. (mock)` },
-    { q: `Summarize ${t} in one sentence.`, a: `${t} is the practice/theory of (mock summary). (mock)` },
-  ];
-  return samples.slice(0, count);
-}
-
-const TUTOR_REPLIES = [
-  "Good question. Here's the short version: think of it as a tradeoff between time and clarity. (mock reply — wire to Claude API later)",
-  "Try it like this: break the problem into smaller cases, then look for a pattern. (mock)",
-  "That's a common gotcha. Most folks miss the edge case where the input is empty. (mock)",
-  "Hint: write the simplest version first, even if it's slow. Optimize after it works. (mock)",
-  "Yes — that approach is solid. You can shave a step by reusing the previous result. (mock)",
+const QUICK_STARTS = [
+  {
+    label: "Civil Service — vocabulary",
+    text: "Candid means honest and direct in speech. Frugal means economical and avoiding waste. Meticulous means showing great attention to detail. Benevolent means kind and generous.",
+  },
+  {
+    label: "Big-O — common operations",
+    text: "A hash map lookup takes constant time on average. Binary search runs in logarithmic time on a sorted array. Sorting with merge sort takes linearithmic time. Bubble sort is quadratic and gets slow quickly.",
+  },
+  {
+    label: "SQL — JOIN types",
+    text: "An inner join returns only rows that match in both tables. A left join keeps every row from the left table and fills nulls on the right. A right join does the mirror of that. A full outer join keeps unmatched rows from both sides.",
+  },
+  {
+    label: "Logical reasoning — syllogisms",
+    text: "In a valid syllogism the conclusion must follow from the premises. All men are mortal and Socrates is a man, so Socrates is mortal. A conclusion that only sometimes follows is not valid. Watch for premises that share no middle term.",
+  },
 ];
+
 
 export default function AIBuddyScreen() {
   const [mode, setMode] = useState("generate");
+  const [notes, setNotes] = useState("");
   const navigate = useNavigate();
   const user = useUser();
 
@@ -44,7 +39,7 @@ export default function AIBuddyScreen() {
     <div className="paper-bg" style={{ width: "100%", minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <AppNavBar
         title="Study buddy"
-        subtitle={mode === "generate" ? "Make flashcards from any topic" : "Ask anything · mock tutor for now"}
+        subtitle={mode === "generate" ? "Make flashcards from your notes" : "Ask about your notes"}
         leading={<IconButton name="back" size={36} onClick={() => navigate("/study")} />}
         trailing={
           <div className="j-card" style={{ padding: "4px 4px", display: "flex", gap: 2, borderRadius: 999 }}>
@@ -59,25 +54,41 @@ export default function AIBuddyScreen() {
           </div>
         }
       />
-      {mode === "generate" ? <BuddyGenerator /> : <BuddyTutor user={user} />}
+      {mode === "generate"
+        ? <BuddyGenerator onNotes={setNotes} />
+        : <BuddyTutor user={user} context={notes} />}
     </div>
   );
 }
 
-function BuddyGenerator() {
-  const [topic, setTopic] = useState("Python list comprehensions");
+function BuddyGenerator({ onNotes }) {
+  const [topic, setTopic] = useState(QUICK_STARTS[0].text);
   const [count, setCount] = useState(5);
   const [busy, setBusy] = useState(false);
   const [cards, setCards] = useState(null);
+  const [mode, setMode] = useState("");
+  const [error, setError] = useState("");
 
-  const generate = () => {
+  const generate = async () => {
     if (!topic.trim()) return;
+    const token = getStoredToken();
+    if (!token) {
+      setError("The study buddy needs a signed-in account (not the offline demo).");
+      return;
+    }
     setBusy(true);
     setCards(null);
-    setTimeout(() => {
-      setCards(mockGenerateCards(topic, count));
+    setError("");
+    try {
+      const result = await aiCards(topic, count, token);
+      setCards(result.cards);
+      setMode(result.mode);
+      onNotes(topic);
+    } catch (err) {
+      setError(err.message || "Couldn't generate cards. Try again.");
+    } finally {
       setBusy(false);
-    }, 900);
+    }
   };
 
   return (
@@ -122,18 +133,22 @@ function BuddyGenerator() {
         </div>
       </div>
 
-      {!cards && !busy && (
+      {error && (
+        <div className="j-card" style={{
+          padding: 16, marginTop: 12, borderRadius: 16,
+          borderLeft: "3px solid #dc2626", fontSize: 13, lineHeight: 1.5,
+          color: "var(--ink-soft)",
+        }}>
+          {error}
+        </div>
+      )}
+
+      {!cards && !busy && !error && (
         <>
           <SectionHead>Quick starts</SectionHead>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {[
-              "Civil Service English — vocabulary set 5",
-              "Big-O complexity for common operations",
-              "FastAPI route decorators",
-              "SQL JOIN types with examples",
-              "Logical reasoning — syllogisms",
-            ].map((s) => (
-              <button key={s} onClick={() => setTopic(s)} className="j-card" style={{
+            {QUICK_STARTS.map((start) => (
+              <button key={start.label} onClick={() => setTopic(start.text)} className="j-card" style={{
                 padding: "12px 14px", textAlign: "left", display: "flex", alignItems: "center", gap: 10,
                 background: "var(--card)",
               }}>
@@ -143,7 +158,7 @@ function BuddyGenerator() {
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
                   fontSize: 14,
                 }}>✦</div>
-                <span style={{ flex: 1, fontSize: 13, color: "var(--ink-soft)" }}>{s}</span>
+                <span style={{ flex: 1, fontSize: 13, color: "var(--ink-soft)" }}>{start.label}</span>
                 <Icon name="back" size={13} stroke="var(--ink-mute)" style={{ transform: "rotate(180deg)" }} />
               </button>
             ))}
@@ -153,9 +168,12 @@ function BuddyGenerator() {
 
       {cards && (
         <>
-          <SectionHead action={{ label: "Save as deck", onClick: () => alert("Deck saved (mock)") }}>
-            {cards.length} cards ready
-          </SectionHead>
+          <SectionHead>{cards.length} cards ready</SectionHead>
+          {mode === "local" && (
+            <div style={{ fontSize: 11, color: "var(--ink-mute)", lineHeight: 1.5, marginBottom: 10 }}>
+              Built locally from your notes. Set AI_API_KEY on the backend for smarter cards.
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {cards.map((c, i) => <MiniFlash key={i} card={c} idx={i} />)}
           </div>
@@ -198,9 +216,12 @@ function MiniFlash({ card, idx }) {
   );
 }
 
-function BuddyTutor({ user }) {
+function BuddyTutor({ user, context }) {
   const [messages, setMessages] = useState([
-    { role: "assistant", text: `Hi ${user.name}! I'm your study buddy. Ask me anything — concepts, sample problems, debugging. (Currently using mock replies — will plug into Claude API when backend is ready.)` },
+    {
+      role: "assistant",
+      text: `Hi ${user.name}! Paste notes in the Make tab and I'll answer from them. Without an AI key I can only quote your notes, not explain them.`,
+    },
   ]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -210,17 +231,33 @@ function BuddyTutor({ user }) {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, busy]);
 
-  const send = () => {
+  const send = async () => {
     const text = draft.trim();
     if (!text || busy) return;
+    const token = getStoredToken();
+    if (!token) {
+      setMessages((m) => [
+        ...m,
+        { role: "user", text },
+        { role: "assistant", text: "The study buddy needs a signed-in account (not the offline demo)." },
+      ]);
+      setDraft("");
+      return;
+    }
     setDraft("");
     setMessages((m) => [...m, { role: "user", text }]);
     setBusy(true);
-    setTimeout(() => {
-      const reply = TUTOR_REPLIES[Math.floor(Math.random() * TUTOR_REPLIES.length)];
-      setMessages((m) => [...m, { role: "assistant", text: reply }]);
+    try {
+      const { answer } = await aiAsk(text, context, token);
+      setMessages((m) => [...m, { role: "assistant", text: answer }]);
+    } catch (err) {
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", text: err.message || "Couldn't reach the study buddy. Try again." },
+      ]);
+    } finally {
       setBusy(false);
-    }, 900);
+    }
   };
 
   return (

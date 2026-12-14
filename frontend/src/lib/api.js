@@ -25,3 +25,9 @@ export const saveAttempts = (answers, token) =>
   request("/study/attempts", { method: "POST", body: { answers }, token });
 
 export const progress = (token) => request("/study/progress", { token });
+
+export const aiCards = (text, count, token) =>
+  request("/study/ai/cards", { method: "POST", body: { text, count }, token });
+
+export const aiAsk = (question, context, token) =>
+  request("/study/ai/ask", { method: "POST", body: { question, context }, token });
