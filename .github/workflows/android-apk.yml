@@ -9,7 +9,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -51,3 +51,22 @@ jobs:
           name: hanggangdrawing-debug-apk
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # One downloadable release per build on main, so friends can just tap the
+      # newest APK instead of digging through Actions artifacts (which expire).
+      - name: Publish GitHub release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          TITLE="Study Buddy v${VERSION} (build ${GITHUB_RUN_NUMBER})"
+          NOTES="Automatic build from ${GITHUB_SHA:0:7}.
+          Install \`app-debug.apk\` on Android (allow installs from this source)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "$TITLE" --notes "$NOTES" --latest
+          fi
