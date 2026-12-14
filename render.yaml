@@ -1,10 +1,3 @@
-databases:
-  - name: hanggangdrawing-db
-    databaseName: hanggangdrawing
-    user: hanggangdrawing
-    plan: free
-    region: singapore
-
 services:
   - type: web
     name: hanggangdrawing-api
@@ -26,7 +19,7 @@ services:
       # Set this in the dashboard to enable real AI; empty = local fallback.
       - key: AI_API_KEY
         sync: false
+      # Postgres connection string (Neon, Supabase, or any hosted Postgres).
+      # Set it in the dashboard; Render's own free Postgres expires after 30 days.
       - key: DATABASE_URL
-        fromDatabase:
-          name: hanggangdrawing-db
-          property: connectionString
+        sync: false
