@@ -181,7 +181,20 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 
 The `Android APK` GitHub Actions workflow builds `app-debug.apk` with Capacitor.
 It runs on pushes to `main` or `feature/android-apk`, or on demand via **Actions → Android APK → Run workflow**.
-Download the APK from the run's **Artifacts** section.
+
+**Releases are the download page:** every build on `main` publishes a GitHub Release
+named `Study Buddy v<version> (build <n>)` with the APK attached.
+Open **[Releases](https://github.com/hanggangdrawing/FriendGroupStudyBuddy/releases)**
+and pick the newest one.
+
+A permanent link to the newest APK (same URL forever, good for sharing):
+
+```
+https://github.com/hanggangdrawing/FriendGroupStudyBuddy/releases/latest/download/app-debug.apk
+```
+
+The version comes from `frontend/package.json`; bump it before a release-worthy merge.
+Builds from feature branches only produce Actions artifacts, which expire after 90 days.
 
 ---
 
