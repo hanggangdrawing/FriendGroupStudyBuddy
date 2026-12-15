@@ -25,7 +25,7 @@ export default function CategoryScreen() {
     <div className="paper-bg" style={{ width: "100%", minHeight: "100%" }}>
       <AppNavBar
         title={cat.title}
-        subtitle={`${cat.total} items planned`}
+        subtitle={`${cat.total} questions in the bank`}
         leading={<IconButton name="back" onClick={() => navigate("/study")} />}
       />
 
@@ -62,7 +62,7 @@ export default function CategoryScreen() {
             Start mock exam
           </button>
           <div style={{ fontSize: 11, color: "var(--ink-mute)" }}>
-            {cat.total} items planned · questions are shuffled every attempt
+            Questions are shuffled every attempt
           </div>
         </div>
       </div>

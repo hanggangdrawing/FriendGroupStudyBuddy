@@ -1,127 +1,74 @@
-Great idea for a learning project! Here's a solid tech stack recommendation that keeps **Python at the core** and is beginner-to-intermediate friendly for a friend group.
+# Hanggangdrawing Study Buddy
 
----
+A private study app for a friend group: CSE mock exams, an AI study buddy, and a
+set of shared study tools (chat, polls, notes, album, tasks, flashcards) wrapped in a
+mobile-first React UI that also ships as an Android demo APK.
 
-## 🛠️ Recommended Tech Stack
+## Tech stack
 
-### **Backend — Python (FastAPI)**
-**FastAPI** is the best choice for you because:
-- Pure Python, modern, and fast
-- Auto-generates API docs (Swagger UI) — great for learning
-- Easy to understand for beginners vs Django
-- Built-in support for async (needed for real-time chat)
-
-```
-pip install fastapi uvicorn sqlalchemy alembic python-jose passlib
-```
-
-### **Database**
-- **PostgreSQL** — production-grade, free, widely used
-- **SQLAlchemy** — Python ORM (no raw SQL needed)
-- **Alembic** — database migrations
-
-For local dev, you can start with **SQLite** (zero setup), then switch to PostgreSQL before deploying.
-
-### **Real-Time Chat**
-- **WebSockets** — built into FastAPI natively ✅
-- No extra service needed for a small friend group
-
-### **Frontend**
-Since your goal is Python + GitHub skills, keep the frontend **simple**:
-- **HTML + Tailwind CSS + Alpine.js** (lightweight, no build tools)
-- OR **React** (if any of you want to learn JS too)
-
-> Tip: Start with plain HTML/Tailwind — you can always upgrade later.
-
-### **File/Image Storage (Shared Albums)**
-- **Cloudinary** (free tier) — upload photos from Python easily
-- OR store locally during dev, move to **AWS S3** later
-
-### **Authentication**
-- **JWT tokens** via `python-jose` + `passlib` for hashed passwords
-
----
-
-## 📁 Suggested Project Structure
-
-```
-studygroupbuddy/
-├── backend/
-│   ├── main.py            # FastAPI app entry
-│   ├── models/            # SQLAlchemy models
-│   ├── routes/            # posts, chat, polls, flashcards...
-│   ├── schemas/           # Pydantic request/response models
-│   └── database.py
-├── frontend/
-│   ├── index.html
-│   ├── static/
-│   └── pages/
-├── requirements.txt
-├── .env
-└── README.md
-```
-
----
-
-## 🚀 Deployment (Free Options)
-
-| Service | What it hosts | Free tier |
-|---|---|---|
-| **Railway** | Backend (FastAPI) + PostgreSQL | ✅ Yes |
-| **Render** | Backend + DB | ✅ Yes |
-| **Vercel** | Frontend (if React) | ✅ Yes |
-| **Supabase** | PostgreSQL + Auth | ✅ Yes |
-
-**Recommended combo:** Railway (backend + DB) + Vercel (frontend)
-> Railway is the easiest for Python beginners — push to GitHub and it auto-deploys. 🎉
-
----
-
-## 🗺️ Feature → Python Module Mapping
-
-| Feature | Python Tools |
+| Layer | What this repo actually uses |
 |---|---|
-| Posts & Timeline | FastAPI routes + SQLAlchemy |
-| Shared Albums | Cloudinary Python SDK |
-| Polls | FastAPI + simple DB model |
-| Group Chat | FastAPI WebSockets |
-| Flashcards/Quizzes | FastAPI + JSON storage |
-| Pomodoro Timer | Pure frontend (JS) |
-| Shared Notes | FastAPI + Markdown storage |
+| **Frontend** | React 19, Vite 8, React Router 7, Tailwind CSS 3 + CSS tokens/inline styles, Capacitor 7 (Android) |
+| **Backend** | Python 3.12, FastAPI 0.115, SQLAlchemy 2, Alembic, Pydantic 2 |
+| **Auth** | JWT bearer tokens (`python-jose`) + bcrypt password hashing (`passlib`) |
+| **Database** | PostgreSQL on **Neon** in production (project `snowy-paper-69686101`); local dev falls back to SQLite at `backend/dev.db` |
+| **AI (optional)** | Any OpenAI-compatible chat API, called with stdlib `urllib`. Defaults to Gemini's free tier via `render.yaml`; without `AI_API_KEY` the Study buddy uses a local notes-only fallback |
+| **API hosting** | Render (`render.yaml`) — free web service, migrations + question seed on every deploy |
+| **APK / CI** | GitHub Actions builds `app-debug.apk` with Capacitor and publishes it to GitHub Releases on `main` |
+| **Tests** | Python `unittest` for the backend; frontend is checked with `vite build` / `eslint` (no JS test runner) |
 
----
+## What works vs. what's still mock
 
-## 📌 GitHub Workflow Tips (for your org)
+**Backend-backed (real):**
 
-Since learning GitHub is also a goal:
-- Use **branches** per feature (`feature/chat`, `feature/polls`)
-- Use **Pull Requests** — review each other's code before merging
-- Use **GitHub Projects** (kanban board) to track tasks
-- Write a proper `README.md` with setup instructions
-- Use **GitHub Actions** for auto-deploy to Railway on push to `main`
+- **Auth** — `POST /auth/register`, `POST /auth/login`, `GET /auth/me`. The login screen also has **Continue offline (demo)** which stores a seed user locally and skips the API.
+- **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; the quiz shows instant feedback with explanations. Completed answers are saved with `POST /study/attempts` and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
+- **Study buddy AI** — `POST /study/ai/cards` turns pasted notes into fill-in-the-blank flashcards; `POST /study/ai/ask` answers questions from that note context. Works without a key via local extraction; falls back to local on provider errors.
 
----
+**Still mock / local-only (`frontend/src/data/seed.js`):**
 
-## 🧭 Suggested Build Order
+- Home timeline, group chat (auto-replies), polls, notes, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
+- **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
+- **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
+- **Quiz scoring is client-side** — `answer_index` is sent to the browser and the client reports correct/incorrect. Fine for practice; move grading server-side if progress ever drives rankings or rewards.
 
-1. **Auth** (register/login) — foundation for everything
-2. **Posts feed** — basic CRUD, gets you comfortable with FastAPI
-3. **Group Chat** — WebSockets, the fun part
-4. **Polls** — simple and satisfying
-5. **Flashcards/Quizzes** — study features
-6. **Shared Albums** — file uploads
-7. **Memories/Timeline** — pulls it all together
+## Project structure
 
----
+```
+backend/
+  main.py              FastAPI app, CORS, routers
+  config.py            env loading (.env.local → .env → defaults)
+  database.py          SQLAlchemy engine/session
+  security.py          JWT bearer dependency
+  routes/              auth.py, study.py
+  models/              user.py, question.py, attempt.py (quiz_answers)
+  schemas/             Pydantic request/response models
+  services/ai.py       OpenAI-compatible cards/ask + local fallback
+  scripts/             questions.json (50-question bank) + idempotent seed
+  alembic/             migrations
+  tests/               unittest suite
+frontend/
+  src/App.jsx          HashRouter routes, auth guards
+  src/screens/         home, chat, study, battle, timer, profile, polls, notes, album, kanban, flashcards, ai, auth
+  src/components/      UI primitives + character widgets
+  src/lib/api.js       fetch wrapper + API calls
+  src/lib/useUser.js   local session/token storage
+  src/data/seed.js     mock data still used by non-wired screens
+  capacitor.config.json / android/ (generated, git-ignored)
+render.yaml            Render Blueprint for the API
+.github/workflows/     Android APK + release workflow
+```
 
-## 🚀 Run It Locally
+## Run it locally
+
+**Prerequisites:** Python 3.12, Node 20+ (for the Android build you also need Java 21 + Android SDK, or just use the GitHub Releases APK).
 
 ### Backend (FastAPI + SQLite or Neon)
 
-The app is linked to Neon project `snowy-paper-69686101`; `neon init` wrote the
-credentials to `.env.local` (git-ignored) and `backend/config.py` loads them first, so
-the API talks to Neon out of the box. Delete `.env.local` to fall back to the local
-SQLite file at `backend/dev.db`.
+The app is linked to Neon project `snowy-paper-69686101`; `neon init` wrote its
+credentials to `.env.local` at the repo root (git-ignored) and `backend/config.py`
+loads that first, so the API talks to Neon out of the box. Delete `.env.local` to fall
+back to the local SQLite file at `backend/dev.db`.
 
 ```bash
 cd backend
@@ -149,9 +96,18 @@ uvicorn backend.main:app --reload
 - Health check: http://localhost:8000/
 - Swagger docs: http://localhost:8000/docs
 
+`backend/.env` keys (all optional for local dev):
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres/SQLite URL. Leave unset to use `backend/dev.db`. |
+| `JWT_SECRET`, `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES` | Token signing and lifetime (default 7 days). |
+| `CORS_ORIGINS` | Comma-separated allowed origins; defaults include the Vite dev server and Capacitor WebView. |
+| `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | Optional Study buddy provider. Empty `AI_API_KEY` = local fallback. |
+
 ### Tests
 
-From the repo root:
+From the repo root, with the backend venv active:
 
 ```bash
 python -m unittest discover -s backend/tests -t .
@@ -167,17 +123,29 @@ npm run dev
 
 Open http://localhost:5173 — the backend already allows this origin via CORS.
 
-Auth is wired to the API (`frontend/src/lib/api.js`). The base URL defaults to
-`http://localhost:8000`; override it at build time:
+The API base URL defaults to `http://localhost:8000`; override it at build time:
 
 ```bash
 VITE_API_URL=https://your-api.example.com npm run build
 ```
 
-The screens themselves still render mock data from `frontend/src/data/seed.js`.
 If the API is unreachable, the login screen offers **Continue offline (demo)**.
 
-### Android demo APK
+### API overview
+
+| Method + path | Auth | What it does |
+|---|---|---|
+| `GET /` | — | Health check |
+| `POST /auth/register` | — | Create a user (`username`, `email`, `password`) |
+| `POST /auth/login` | — | Returns a bearer `access_token` |
+| `GET /auth/me` | Bearer | Current user `{id, name, role, color}` |
+| `GET /study/questions?category=&limit=` | — | Random questions for one category (limit 1–50) |
+| `POST /study/attempts` | Bearer | Save a quiz's `[{question_id, correct}]` answers |
+| `GET /study/progress` | Bearer | Per-category answered/correct/unlocked/mastery % |
+| `POST /study/ai/cards` | Bearer | Generate flashcards from pasted notes |
+| `POST /study/ai/ask` | Bearer | Answer a question from pasted note context |
+
+## Android demo APK
 
 The `Android APK` GitHub Actions workflow builds `app-debug.apk` with Capacitor.
 It runs on pushes to `main` or `feature/android-apk`, or on demand via **Actions → Android APK → Run workflow**.
@@ -196,9 +164,7 @@ https://github.com/hanggangdrawing/FriendGroupStudyBuddy/releases/latest/downloa
 The version comes from `frontend/package.json`; bump it before a release-worthy merge.
 Builds from feature branches only produce Actions artifacts, which expire after 90 days.
 
----
-
-## ☁️ Deploy the API (Render, free)
+## Deploy the API (Render, free)
 
 `render.yaml` is a Render Blueprint: one free Python web service. The database lives
 outside Render, because Render's free Postgres **expires 30 days after creation**.
@@ -219,7 +185,8 @@ This repo is already linked to Neon project
    - Local dev: `VITE_API_URL=https://... npm run dev`
      (PowerShell: `$env:VITE_API_URL="https://..."; npm run dev`).
 4. If you host the frontend elsewhere, add its origin to the `CORS_ORIGINS` env var on
-   Render (comma-separated). `https://localhost` is already there for the Capacitor APK.
+   Render (comma-separated). `https://localhost` and `capacitor://localhost` are
+   already there for the Capacitor APK.
 
 Free-tier limits worth knowing:
 
@@ -251,5 +218,8 @@ The API then returns `mode: "ai"`, and the screen stops showing the local-only h
 If the provider fails, the request falls back to local cards instead of breaking the
 screen, and the reason is logged as a warning ("AI … failed, falling back to local").
 
----
+## Contributing
 
+- Branch per feature (`feature/...`, `fix/...`, `chore/...`) and open a PR into `main`.
+- Run the backend tests and `npm run build` in `frontend/` before opening the PR.
+- The Android `android/` folder and `dist/` are generated and git-ignored.
