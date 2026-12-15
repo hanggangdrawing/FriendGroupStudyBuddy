@@ -237,14 +237,19 @@ those notes. That is the `mode: "local"` path.
 To use a real model, set these on the backend (local `.env` or Render → Environment):
 
 ```bash
-AI_API_KEY=sk-...                        # any OpenAI-compatible provider
-AI_BASE_URL=https://api.openai.com/v1    # optional: Groq, OpenRouter, local Ollama…
-AI_MODEL=gpt-4o-mini                     # optional
+AI_API_KEY=your-key
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai  # Gemini, free tier
+AI_MODEL=gemini-3.5-flash-lite
 ```
 
+**Free key:** [Google AI Studio](https://aistudio.google.com/apikey) — sign in with a
+Google account, no credit card. The free tier has daily/minute limits, enough for a
+friend group; over the limit the API falls back to local cards. Any OpenAI-compatible
+provider works (OpenAI, Groq, OpenRouter, local Ollama) by changing the three values.
+
 The API then returns `mode: "ai"`, and the screen stops showing the local-only hint.
-If the provider fails, the request silently falls back to local cards instead of
-breaking the screen.
+If the provider fails, the request falls back to local cards instead of breaking the
+screen, and the reason is logged as a warning ("AI … failed, falling back to local").
 
 ---
 

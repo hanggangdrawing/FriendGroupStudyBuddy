@@ -6,9 +6,12 @@ screen shows is invented: every card and answer comes from text the user
 provided.
 """
 import json
+import logging
 import os
 import re
 import urllib.request
+
+log = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-4o-mini"
@@ -63,7 +66,7 @@ def generate_cards(text: str, count: int) -> tuple[list[dict], str]:
             return _ai_cards(text, count), "ai"
         except Exception:
             # A provider outage must not break the screen; local cards still work.
-            pass
+            log.warning("AI card generation failed, falling back to local", exc_info=True)
     return _local_cards(text, count), "local"
 
 
@@ -72,7 +75,7 @@ def answer_question(question: str, context: str) -> tuple[str, str]:
         try:
             return _ai_answer(question, context), "ai"
         except Exception:
-            pass
+            log.warning("AI answer failed, falling back to local", exc_info=True)
     return _local_answer(question, context), "local"
 
 
