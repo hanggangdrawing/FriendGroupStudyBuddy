@@ -113,7 +113,7 @@ export default function HomeScreen() {
         </button>
       </div>
 
-      <SectionHead action={{ label: "All posts", onClick: () => {} }}>Timeline</SectionHead>
+      <SectionHead>Timeline</SectionHead>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 22px" }}>
         {posts.map((p, i) => <PostCard key={p.id} post={p} onReact={react} index={i} />)}

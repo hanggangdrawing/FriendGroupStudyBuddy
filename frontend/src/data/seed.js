@@ -350,11 +350,11 @@ export const TAG_TONES = {
 };
 
 export const CSE_CATEGORIES = [
-  { id: "numerical",  title: "Numerical Ability",   icon: "poll",     tone: "terra", total: 180 },
-  { id: "analytical", title: "Analytical Ability",  icon: "settings", tone: "sage",  total: 180 },
-  { id: "verbal",     title: "Verbal Ability",      icon: "book",     tone: "ochre", total: 180 },
-  { id: "clerical",   title: "Clerical Ability",    icon: "edit",     tone: "berry", total: 180 },
-  { id: "general",    title: "General Information", icon: "search",   tone: "terra", total: 240 },
+  { id: "numerical",  title: "Numerical Ability",   icon: "poll",     tone: "terra", total: 10 },
+  { id: "analytical", title: "Analytical Ability",  icon: "settings", tone: "sage",  total: 10 },
+  { id: "verbal",     title: "Verbal Ability",      icon: "book",     tone: "ochre", total: 10 },
+  { id: "clerical",   title: "Clerical Ability",    icon: "edit",     tone: "berry", total: 10 },
+  { id: "general",    title: "General Information", icon: "search",   tone: "terra", total: 10 },
 ];
 
 export const findCategory = (id) => CSE_CATEGORIES.find((c) => c.id === id);

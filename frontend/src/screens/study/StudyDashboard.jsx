@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import Avatar from "../../components/ui/Avatar";
-import IconButton from "../../components/ui/IconButton";
 import Icon from "../../components/ui/Icon";
 import SectionHead from "../../components/ui/SectionHead";
 import {
@@ -29,7 +28,6 @@ export default function StudyDashboard() {
       <AppNavBar
         title="Study"
         subtitle="CSE prep + everything we share"
-        trailing={<IconButton name="search" />}
       />
 
       <div style={{ padding: "0 22px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -142,7 +140,7 @@ export default function StudyDashboard() {
                    onClick={() => navigate("/album")} />
       </div>
 
-      <SectionHead action={{ label: "New deck", onClick: () => {} }}>Flashcard decks</SectionHead>
+      <SectionHead>Flashcard decks</SectionHead>
 
       <div style={{ padding: "0 22px 24px", display: "flex", flexDirection: "column", gap: 12 }}>
         {DECKS.map((d, i) => (

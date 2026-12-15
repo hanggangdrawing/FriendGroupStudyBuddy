@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import IconButton from "../../components/ui/IconButton";
 import { findCategory } from "../../data/seed";
-import { questions as fetchQuestions, saveAttempts } from "../../lib/api";
+import { questions as fetchQuestionsApi, saveAttempts } from "../../lib/api";
 import { getStoredToken } from "../../lib/useUser";
 
 const QUESTION_COUNT = 10;
@@ -22,7 +22,19 @@ export default function QuizScreen() {
   const [done, setDone] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
-  const load = useCallback(async () => {
+  const requestQuestions = useCallback(() => {
+    fetchQuestionsApi(categoryId, QUESTION_COUNT)
+      .then((rows) => {
+        setQuestions(rows);
+        setError("");
+      })
+      .catch(() => {
+        setQuestions(null);
+        setError("Couldn't load the questions. Check your connection and try again.");
+      });
+  }, [categoryId]);
+
+  const load = () => {
     setQuestions(null);
     setError("");
     setIndex(0);
@@ -31,16 +43,12 @@ export default function QuizScreen() {
     setAnswers([]);
     setDone(false);
     setSaveFailed(false);
-    try {
-      setQuestions(await fetchQuestions(categoryId, QUESTION_COUNT));
-    } catch {
-      setError("Couldn't load the questions. Check your connection and try again.");
-    }
-  }, [categoryId]);
+    requestQuestions();
+  };
 
   useEffect(() => {
-    if (cat) load();
-  }, [cat, load]);
+    if (cat) requestQuestions();
+  }, [cat, requestQuestions]);
 
   if (!cat) {
     return (
