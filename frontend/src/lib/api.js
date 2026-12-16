@@ -10,7 +10,12 @@ async function request(path, { method = "GET", body, token } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || "Request failed");
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((item) => item.msg).join(", ")
+      : data.detail;
+    throw new Error(detail || "Request failed");
+  }
   return data;
 }
 
@@ -31,3 +36,11 @@ export const aiCards = (text, count, token) =>
 
 export const aiAsk = (question, context, token) =>
   request("/study/ai/ask", { method: "POST", body: { question, context }, token });
+
+export const polls = (token) => request("/polls", { token });
+
+export const createPoll = ({ question, options }, token) =>
+  request("/polls", { method: "POST", body: { question, options }, token });
+
+export const votePoll = (pollId, optionId, token) =>
+  request(`/polls/${pollId}/vote`, { method: "POST", body: { option_id: optionId }, token });

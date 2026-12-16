@@ -111,8 +111,8 @@ export const SEED_MESSAGES = [
   { id: "m9", author: "jhums",  time: "now",  text: "pomodoro starting in 5. who's joining?" },
 ];
 
-// Polls
-export const SEED_POLLS = [
+// Polls (seed shape matches the API: author/votes are friend objects)
+const RAW_POLLS = [
   {
     id: "pl1",
     author: "basty",
@@ -151,6 +151,15 @@ export const SEED_POLLS = [
     closesIn: "Closed",
   },
 ];
+
+export const SEED_POLLS = RAW_POLLS.map((poll) => ({
+  ...poll,
+  author: findFriend(poll.author),
+  options: poll.options.map((option) => ({
+    ...option,
+    votes: option.votes.map(findFriend),
+  })),
+}));
 
 // Flashcard decks
 export const DECKS = [
