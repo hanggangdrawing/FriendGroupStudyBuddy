@@ -5,9 +5,9 @@ export default function AvatarStack({ ids, max = 4, size = 26 }) {
   const extra = ids.length - shown.length;
   return (
     <div style={{ display: "flex", alignItems: "center" }}>
-      {shown.map((id, i) => (
-        <div key={id} style={{ marginLeft: i === 0 ? 0 : -8, zIndex: shown.length - i }}>
-          <Avatar friend={id} size={size} />
+      {shown.map((friend, i) => (
+        <div key={typeof friend === "string" ? friend : friend.id} style={{ marginLeft: i === 0 ? 0 : -8, zIndex: shown.length - i }}>
+          <Avatar friend={friend} size={size} />
         </div>
       ))}
       {extra > 0 && (
