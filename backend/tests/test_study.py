@@ -10,8 +10,8 @@ from backend.database import Base
 from backend.models.attempt import QuizAnswer
 from backend.models.question import Question
 from backend.models.user import User
-from backend.routes.study import get_progress, list_questions, save_attempts
-from backend.schemas.study import AnswerIn, AttemptsIn
+from backend.routes.study import answer, get_progress, list_questions
+from backend.schemas.study import AnswerIn, QuestionOut
 
 
 def make_user(user_id="jho"):
@@ -55,6 +55,11 @@ class StudyQuestionsTest(unittest.TestCase):
     def test_unknown_category_returns_empty(self):
         self.assertEqual(list_questions("nope", 10, self.db), [])
 
+    def test_answer_key_is_not_sent_to_the_client(self):
+        row = QuestionOut.model_validate(list_questions("numerical", 1, self.db)[0]).model_dump()
+        self.assertNotIn("answer_index", row)
+        self.assertNotIn("explanation", row)
+
 
 class QuizProgressTest(unittest.TestCase):
     def setUp(self):
@@ -77,15 +82,23 @@ class QuizProgressTest(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
-    def test_progress_groups_by_category(self):
-        payload = AttemptsIn(answers=[
-            AnswerIn(question_id="numerical-01", correct=True),
-            AnswerIn(question_id="numerical-01", correct=False),
-            AnswerIn(question_id="numerical-02", correct=True),
-            AnswerIn(question_id="verbal-01", correct=False),
-        ])
+    def answer(self, question_id, choice_index, user=None):
+        return answer(AnswerIn(question_id=question_id, choice_index=choice_index), self.db, user)
 
-        self.assertEqual(save_attempts(payload, self.db, self.user), {"saved": 4})
+    def test_server_grades_the_answer(self):
+        right = self.answer("numerical-01", 1)
+        wrong = self.answer("numerical-01", 0)
+
+        self.assertTrue(right.correct)
+        self.assertFalse(wrong.correct)
+        self.assertEqual(wrong.answer_index, 1)
+        self.assertEqual(wrong.explanation, "2.")
+
+    def test_progress_groups_by_category(self):
+        self.answer("numerical-01", 1, self.user)  # correct
+        self.answer("numerical-01", 0, self.user)  # wrong
+        self.answer("numerical-02", 3, self.user)  # correct
+        self.answer("verbal-01", 2, self.user)     # wrong
 
         progress = {row.category: row for row in get_progress(self.db, self.user)}
         self.assertEqual(progress["numerical"].answered, 3)
@@ -95,21 +108,33 @@ class QuizProgressTest(unittest.TestCase):
         self.assertEqual(progress["verbal"].mastery_pct, 0)
 
     def test_progress_is_per_user(self):
-        save_attempts(
-            AttemptsIn(answers=[AnswerIn(question_id="numerical-01", correct=True)]),
-            self.db,
-            self.db.get(User, "waren"),
-        )
+        self.answer("numerical-01", 1, self.db.get(User, "waren"))
 
         self.assertEqual(get_progress(self.db, self.user), [])
 
+    def test_anonymous_answer_is_graded_but_not_saved(self):
+        result = self.answer("numerical-01", 1)
+
+        self.assertTrue(result.correct)
+        self.assertFalse(result.recorded)
+        self.assertEqual(self.db.query(QuizAnswer).count(), 0)
+
+    def test_signed_in_answer_is_saved(self):
+        self.assertTrue(self.answer("numerical-01", 1, self.user).recorded)
+        self.assertEqual(self.db.query(QuizAnswer).count(), 1)
+
     def test_unknown_question_rejected(self):
-        payload = AttemptsIn(answers=[AnswerIn(question_id="nope", correct=True)])
-
         with self.assertRaises(HTTPException) as raised:
-            save_attempts(payload, self.db, self.user)
+            self.answer("nope", 0, self.user)
 
-        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.status_code, 404)
+        self.assertEqual(self.db.query(QuizAnswer).count(), 0)
+
+    def test_out_of_range_choice_rejected(self):
+        with self.assertRaises(HTTPException) as raised:
+            self.answer("numerical-01", 9, self.user)
+
+        self.assertEqual(raised.exception.status_code, 422)
         self.assertEqual(self.db.query(QuizAnswer).count(), 0)
 
 

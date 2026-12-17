@@ -10,7 +10,12 @@ async function request(path, { method = "GET", body, token } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || "Request failed");
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((item) => item.msg).join(", ")
+      : data.detail;
+    throw new Error(detail || "Request failed");
+  }
   return data;
 }
 
@@ -21,8 +26,13 @@ export const me = (token) => request("/auth/me", { token });
 export const questions = (category, limit = 10) =>
   request(`/study/questions?category=${encodeURIComponent(category)}&limit=${limit}`);
 
-export const saveAttempts = (answers, token) =>
-  request("/study/attempts", { method: "POST", body: { answers }, token });
+// Graded on the server. With a token the answer is also saved to progress.
+export const answerQuestion = (questionId, choiceIndex, token) =>
+  request("/study/answer", {
+    method: "POST",
+    body: { question_id: questionId, choice_index: choiceIndex },
+    token,
+  });
 
 export const progress = (token) => request("/study/progress", { token });
 
@@ -31,3 +41,11 @@ export const aiCards = (text, count, token) =>
 
 export const aiAsk = (question, context, token) =>
   request("/study/ai/ask", { method: "POST", body: { question, context }, token });
+
+export const polls = (token) => request("/polls", { token });
+
+export const createPoll = ({ question, options }, token) =>
+  request("/polls", { method: "POST", body: { question, options }, token });
+
+export const votePoll = (pollId, optionId, token) =>
+  request(`/polls/${pollId}/vote`, { method: "POST", body: { option_id: optionId }, token });

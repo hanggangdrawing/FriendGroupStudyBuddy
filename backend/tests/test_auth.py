@@ -9,7 +9,7 @@ from backend.database import Base
 from backend.models.user import User  # noqa: F401 - registers the table on Base.metadata
 from backend.routes.auth import login, register
 from backend.schemas.user import LoginRequest, UserCreate
-from backend.security import get_current_user
+from backend.security import get_current_user, get_optional_user
 
 
 class AuthTest(unittest.TestCase):
@@ -53,6 +53,15 @@ class AuthTest(unittest.TestCase):
     def test_current_user_rejects_bad_token(self):
         with self.assertRaises(HTTPException) as raised:
             get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials="not-a-jwt"), self.db)
+
+        self.assertEqual(raised.exception.status_code, 401)
+
+    def test_optional_user_is_none_without_token(self):
+        self.assertIsNone(get_optional_user(None, self.db))
+
+    def test_optional_user_still_rejects_bad_token(self):
+        with self.assertRaises(HTTPException) as raised:
+            get_optional_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials="not-a-jwt"), self.db)
 
         self.assertEqual(raised.exception.status_code, 401)
 
