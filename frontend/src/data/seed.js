@@ -99,7 +99,7 @@ export const POSTS = [
 ];
 
 // Chat messages
-export const SEED_MESSAGES = [
+const RAW_MESSAGES = [
   { id: "m1", author: "haron",  time: "9:12", text: "did anyone finish problem 7 from the data structures set" },
   { id: "m2", author: "yasser", time: "9:13", text: "yep used a heap, will push later today" },
   { id: "m3", author: "haron",  time: "9:13", text: "ahhh i was using a sorted list 💀" },
@@ -110,6 +110,11 @@ export const SEED_MESSAGES = [
   { id: "m8", author: "jho",    time: "9:21", text: "🥹 thanks zai" },
   { id: "m9", author: "jhums",  time: "now",  text: "pomodoro starting in 5. who's joining?" },
 ];
+
+export const SEED_MESSAGES = RAW_MESSAGES.map((message) => ({
+  ...message,
+  author: findFriend(message.author),
+}));
 
 // Polls (seed shape matches the API: author/votes are friend objects)
 const RAW_POLLS = [

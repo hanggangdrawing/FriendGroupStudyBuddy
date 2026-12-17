@@ -44,3 +44,8 @@ export const createPoll = ({ question, options }, token) =>
 
 export const votePoll = (pollId, optionId, token) =>
   request(`/polls/${pollId}/vote`, { method: "POST", body: { option_id: optionId }, token });
+
+export const chatMessages = (token) => request("/chat/messages", { token });
+
+export const sendChatMessage = (text, token) =>
+  request("/chat/messages", { method: "POST", body: { text }, token });
