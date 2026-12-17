@@ -25,10 +25,11 @@ mobile-first React UI that also ships as an Android demo APK.
 - **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; the quiz shows instant feedback with explanations. Completed answers are saved with `POST /study/attempts` and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
 - **Study buddy AI** — `POST /study/ai/cards` turns pasted notes into fill-in-the-blank flashcards; `POST /study/ai/ask` answers questions from that note context. Works without a key via local extraction; falls back to local on provider errors.
 - **Polls** — `GET/POST /polls` and `POST /polls/{id}/vote` store polls, options, and one vote per user (changing a vote moves it). Home previews and votes on the newest poll; Polls screen creates and votes. Offline demo still uses seed polls locally.
+- **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
 
 **Still mock / local-only (`frontend/src/data/seed.js`):**
 
-- Home timeline, group chat (auto-replies), notes, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
+- Home timeline, notes, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
 - **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
 - **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
 - **Quiz scoring is client-side** — `answer_index` is sent to the browser and the client reports correct/incorrect. Fine for practice; move grading server-side if progress ever drives rankings or rewards.
@@ -41,8 +42,8 @@ backend/
   config.py            env loading (.env.local → .env → defaults)
   database.py          SQLAlchemy engine/session
   security.py          JWT bearer dependency
-  routes/              auth.py, study.py, polls.py
-  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes)
+  routes/              auth.py, study.py, polls.py, chat.py
+  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes), chat.py (chat_messages)
   schemas/             Pydantic request/response models
   services/ai.py       OpenAI-compatible cards/ask + local fallback
   scripts/             questions.json (50-question bank) + idempotent seed
@@ -148,6 +149,8 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `GET /polls` | Bearer | List polls newest-first with options and voters |
 | `POST /polls` | Bearer | Create a poll (`question`, 2–10 unique `options`) |
 | `POST /polls/{poll_id}/vote` | Bearer | Cast or change your vote (`option_id`) |
+| `GET /chat/messages` | Bearer | List group chat messages oldest-first |
+| `POST /chat/messages` | Bearer | Send a message (`text`, 1–2000 chars) |
 
 ## Android demo APK
 
