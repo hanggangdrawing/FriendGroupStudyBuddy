@@ -25,10 +25,12 @@ mobile-first React UI that also ships as an Android demo APK.
 - **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; each pick is graded on the server by `POST /study/answer`, which returns the correct choice and explanation for instant feedback. Signed-in users' answers are saved as they go, and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
 - **Study buddy AI** — `POST /study/ai/cards` turns pasted notes into fill-in-the-blank flashcards; `POST /study/ai/ask` answers questions from that note context. Works without a key via local extraction; falls back to local on provider errors.
 - **Polls** — `GET/POST /polls` and `POST /polls/{id}/vote` store polls, options, and one vote per user (changing a vote moves it). Home previews and votes on the newest poll; Polls screen creates and votes. Offline demo still uses seed polls locally.
+- **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
+- **Notes** — `GET/POST /notes` and `PATCH /notes/{id}` store Markdown notes with pinned ordering and author-only editing. Notes screen lists, opens, creates, and edits notes; the Study tools count comes from the API. Offline demo still uses seed notes locally.
 
 **Still mock / local-only (`frontend/src/data/seed.js`):**
 
-- Home timeline, group chat (auto-replies), notes, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
+- Home timeline, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
 - **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
 - **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
 - **Quiz grading is server-side** — `GET /study/questions` no longer sends the answer key; the server decides correct/incorrect. Still not cheat-proof: answering the same question again is allowed and counts toward progress, so add a per-user limit before progress drives rankings or rewards.
@@ -41,8 +43,8 @@ backend/
   config.py            env loading (.env.local → .env → defaults)
   database.py          SQLAlchemy engine/session
   security.py          JWT bearer dependency
-  routes/              auth.py, study.py, polls.py
-  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes)
+  routes/              auth.py, study.py, polls.py, chat.py, notes.py
+  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes)
   schemas/             Pydantic request/response models
   services/ai.py       OpenAI-compatible cards/ask + local fallback
   scripts/             questions.json (50-question bank) + idempotent seed
@@ -148,6 +150,11 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `GET /polls` | Bearer | List polls newest-first with options and voters |
 | `POST /polls` | Bearer | Create a poll (`question`, 2–10 unique `options`) |
 | `POST /polls/{poll_id}/vote` | Bearer | Cast or change your vote (`option_id`) |
+| `GET /chat/messages` | Bearer | List group chat messages oldest-first |
+| `POST /chat/messages` | Bearer | Send a message (`text`, 1–2000 chars) |
+| `GET /notes` | Bearer | List notes pinned-first, then newest |
+| `POST /notes` | Bearer | Create a note (`title`, `body`, optional `pinned`) |
+| `PATCH /notes/{note_id}` | Bearer | Edit your note (`title`, `body`, `pinned`) |
 
 ## Android demo APK
 

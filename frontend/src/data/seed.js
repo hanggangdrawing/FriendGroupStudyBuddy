@@ -99,7 +99,7 @@ export const POSTS = [
 ];
 
 // Chat messages
-export const SEED_MESSAGES = [
+const RAW_MESSAGES = [
   { id: "m1", author: "haron",  time: "9:12", text: "did anyone finish problem 7 from the data structures set" },
   { id: "m2", author: "yasser", time: "9:13", text: "yep used a heap, will push later today" },
   { id: "m3", author: "haron",  time: "9:13", text: "ahhh i was using a sorted list 💀" },
@@ -111,8 +111,13 @@ export const SEED_MESSAGES = [
   { id: "m9", author: "jhums",  time: "now",  text: "pomodoro starting in 5. who's joining?" },
 ];
 
-// Polls
-export const SEED_POLLS = [
+export const SEED_MESSAGES = RAW_MESSAGES.map((message) => ({
+  ...message,
+  author: findFriend(message.author),
+}));
+
+// Polls (seed shape matches the API: author/votes are friend objects)
+const RAW_POLLS = [
   {
     id: "pl1",
     author: "basty",
@@ -151,6 +156,15 @@ export const SEED_POLLS = [
     closesIn: "Closed",
   },
 ];
+
+export const SEED_POLLS = RAW_POLLS.map((poll) => ({
+  ...poll,
+  author: findFriend(poll.author),
+  options: poll.options.map((option) => ({
+    ...option,
+    votes: option.votes.map(findFriend),
+  })),
+}));
 
 // Flashcard decks
 export const DECKS = [
@@ -209,7 +223,7 @@ export const DECKS = [
 export const findDeck = (id) => DECKS.find((d) => d.id === id) || DECKS[0];
 
 // Notes
-export const NOTES = [
+const RAW_NOTES = [
   {
     id: "n1",
     title: "Sprint 3 plan — Chat feature",
@@ -266,6 +280,8 @@ export const NOTES = [
     ].join("\n"),
   },
 ];
+
+export const NOTES = RAW_NOTES.map((note) => ({ ...note, author: findFriend(note.author) }));
 
 // Album
 export const ALBUM = [

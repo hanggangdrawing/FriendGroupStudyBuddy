@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import Avatar from "../../components/ui/Avatar";
@@ -5,9 +6,24 @@ import IconButton from "../../components/ui/IconButton";
 import Icon from "../../components/ui/Icon";
 import SectionHead from "../../components/ui/SectionHead";
 import { DECKS, NOTES, ALBUM, SEED_POLLS, findFriend } from "../../data/seed";
+import { getStoredToken } from "../../lib/useUser";
+import { notes as fetchNotes } from "../../lib/api";
 
 export default function StudyScreen() {
   const navigate = useNavigate();
+  const token = getStoredToken();
+  const [notesCount, setNotesCount] = useState(NOTES.length);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetchNotes(token)
+      .then((rows) => active && setNotesCount(rows.length))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   return (
     <div className="paper-bg" style={{ width: "100%", minHeight: "100%" }}>
@@ -48,7 +64,7 @@ export default function StudyScreen() {
 
       <div style={{ padding: "0 22px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <StudyTile color="var(--terra)" label="Notes" icon="note"
-                   count={`${NOTES.length} shared`}
+                   count={`${notesCount} shared`}
                    onClick={() => navigate("/notes")} />
         <StudyTile color="var(--sage)" label="Polls" icon="poll"
                    count={`${SEED_POLLS.filter(p => p.closesIn !== "Closed").length} live`}

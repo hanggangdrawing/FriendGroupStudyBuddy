@@ -49,3 +49,16 @@ export const createPoll = ({ question, options }, token) =>
 
 export const votePoll = (pollId, optionId, token) =>
   request(`/polls/${pollId}/vote`, { method: "POST", body: { option_id: optionId }, token });
+
+export const chatMessages = (token) => request("/chat/messages", { token });
+
+export const sendChatMessage = (text, token) =>
+  request("/chat/messages", { method: "POST", body: { text }, token });
+
+export const notes = (token) => request("/notes", { token });
+
+export const createNote = ({ title, body, pinned }, token) =>
+  request("/notes", { method: "POST", body: { title, body, pinned }, token });
+
+export const updateNote = (noteId, payload, token) =>
+  request(`/notes/${noteId}`, { method: "PATCH", body: payload, token });
