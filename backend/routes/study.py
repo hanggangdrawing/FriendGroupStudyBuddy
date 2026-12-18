@@ -9,13 +9,14 @@ from backend.models.user import User
 from backend.schemas.study import (
     AskIn,
     AskOut,
-    AttemptsIn,
+    AnswerIn,
+    AnswerOut,
     CardsIn,
     CardsOut,
     ProgressOut,
     QuestionOut,
 )
-from backend.security import get_current_user
+from backend.security import get_current_user, get_optional_user
 from backend.services import ai
 
 router = APIRouter()
@@ -27,8 +28,6 @@ def list_questions(
     limit: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    # shortcut: answer_index is sent to the client and scoring happens there; move
-    # grading to the server if scores ever need to be trustworthy.
     return (
         db.query(Question)
         .filter(Question.category == category)
@@ -38,24 +37,30 @@ def list_questions(
     )
 
 
-@router.post("/attempts", status_code=201)
-def save_attempts(
-    payload: AttemptsIn,
+@router.post("/answer", response_model=AnswerOut)
+def answer(
+    payload: AnswerIn,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_user),
 ):
-    ids = {answer.question_id for answer in payload.answers}
-    known = {row[0] for row in db.query(Question.id).filter(Question.id.in_(ids)).all()}
-    unknown = ids - known
-    if unknown:
-        raise HTTPException(status_code=400, detail=f"Unknown question ids: {sorted(unknown)}")
+    """Grade one answer on the server. Signed-in users get it saved to progress."""
+    question = db.get(Question, payload.question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="Question not found")
+    if payload.choice_index >= len(question.choices):
+        raise HTTPException(status_code=422, detail="choice_index is out of range")
 
-    db.add_all([
-        QuizAnswer(user_id=current_user.id, question_id=answer.question_id, correct=answer.correct)
-        for answer in payload.answers
-    ])
-    db.commit()
-    return {"saved": len(payload.answers)}
+    correct = payload.choice_index == question.answer_index
+    if current_user is not None:
+        db.add(QuizAnswer(user_id=current_user.id, question_id=question.id, correct=correct))
+        db.commit()
+
+    return AnswerOut(
+        correct=correct,
+        answer_index=question.answer_index,
+        explanation=question.explanation,
+        recorded=current_user is not None,
+    )
 
 
 @router.get("/progress", response_model=list[ProgressOut])

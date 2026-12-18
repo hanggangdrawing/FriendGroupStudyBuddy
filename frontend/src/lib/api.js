@@ -26,8 +26,13 @@ export const me = (token) => request("/auth/me", { token });
 export const questions = (category, limit = 10) =>
   request(`/study/questions?category=${encodeURIComponent(category)}&limit=${limit}`);
 
-export const saveAttempts = (answers, token) =>
-  request("/study/attempts", { method: "POST", body: { answers }, token });
+// Graded on the server. With a token the answer is also saved to progress.
+export const answerQuestion = (questionId, choiceIndex, token) =>
+  request("/study/answer", {
+    method: "POST",
+    body: { question_id: questionId, choice_index: choiceIndex },
+    token,
+  });
 
 export const progress = (token) => request("/study/progress", { token });
 

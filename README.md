@@ -22,7 +22,7 @@ mobile-first React UI that also ships as an Android demo APK.
 **Backend-backed (real):**
 
 - **Auth** — `POST /auth/register`, `POST /auth/login`, `GET /auth/me`. The login screen also has **Continue offline (demo)** which stores a seed user locally and skips the API.
-- **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; the quiz shows instant feedback with explanations. Completed answers are saved with `POST /study/attempts` and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
+- **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; each pick is graded on the server by `POST /study/answer`, which returns the correct choice and explanation for instant feedback. Signed-in users' answers are saved as they go, and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
 - **Study buddy AI** — `POST /study/ai/cards` turns pasted notes into fill-in-the-blank flashcards; `POST /study/ai/ask` answers questions from that note context. Works without a key via local extraction; falls back to local on provider errors.
 - **Polls** — `GET/POST /polls` and `POST /polls/{id}/vote` store polls, options, and one vote per user (changing a vote moves it). Home previews and votes on the newest poll; Polls screen creates and votes. Offline demo still uses seed polls locally.
 - **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
@@ -33,7 +33,7 @@ mobile-first React UI that also ships as an Android demo APK.
 - Home timeline, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
 - **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
 - **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
-- **Quiz scoring is client-side** — `answer_index` is sent to the browser and the client reports correct/incorrect. Fine for practice; move grading server-side if progress ever drives rankings or rewards.
+- **Quiz grading is server-side** — `GET /study/questions` no longer sends the answer key; the server decides correct/incorrect. Still not cheat-proof: answering the same question again is allowed and counts toward progress, so add a per-user limit before progress drives rankings or rewards.
 
 ## Project structure
 
@@ -142,8 +142,8 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `POST /auth/register` | — | Create a user (`username`, `email`, `password`) |
 | `POST /auth/login` | — | Returns a bearer `access_token` |
 | `GET /auth/me` | Bearer | Current user `{id, name, role, color}` |
-| `GET /study/questions?category=&limit=` | — | Random questions for one category (limit 1–50) |
-| `POST /study/attempts` | Bearer | Save a quiz's `[{question_id, correct}]` answers |
+| `GET /study/questions?category=&limit=` | — | Random questions for one category (limit 1–50), without the answer key |
+| `POST /study/answer` | Optional | Grade `{question_id, choice_index}` → `{correct, answer_index, explanation, recorded}`; saved to progress only with a token |
 | `GET /study/progress` | Bearer | Per-category answered/correct/unlocked/mastery % |
 | `POST /study/ai/cards` | Bearer | Generate flashcards from pasted notes |
 | `POST /study/ai/ask` | Bearer | Answer a question from pasted note context |

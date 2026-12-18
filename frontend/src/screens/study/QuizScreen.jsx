@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import IconButton from "../../components/ui/IconButton";
 import { findCategory } from "../../data/seed";
-import { questions as fetchQuestionsApi, saveAttempts } from "../../lib/api";
+import { answerQuestion, questions as fetchQuestionsApi } from "../../lib/api";
 import { getStoredToken } from "../../lib/useUser";
 
 const QUESTION_COUNT = 10;
@@ -17,10 +17,12 @@ export default function QuizScreen() {
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState(null);
+  // Server's verdict for the current question: { correct, answer_index, explanation, recorded }
+  const [result, setResult] = useState(null);
+  const [checkError, setCheckError] = useState("");
   const [score, setScore] = useState(0);
-  const [answers, setAnswers] = useState([]);
   const [done, setDone] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [notRecorded, setNotRecorded] = useState(false);
 
   const requestQuestions = useCallback(() => {
     fetchQuestionsApi(categoryId, QUESTION_COUNT)
@@ -39,10 +41,11 @@ export default function QuizScreen() {
     setError("");
     setIndex(0);
     setPicked(null);
+    setResult(null);
+    setCheckError("");
     setScore(0);
-    setAnswers([]);
     setDone(false);
-    setSaveFailed(false);
+    setNotRecorded(false);
     requestQuestions();
   };
 
@@ -67,22 +70,28 @@ export default function QuizScreen() {
   const pick = (choiceIndex) => {
     if (picked !== null) return;
     setPicked(choiceIndex);
-    const correct = choiceIndex === current.answer_index;
-    if (correct) setScore((s) => s + 1);
-    setAnswers((rows) => [...rows, { question_id: current.id, correct }]);
+    setCheckError("");
+    // Offline demo has no token: the server still grades, it just doesn't save.
+    answerQuestion(current.id, choiceIndex, getStoredToken())
+      .then((verdict) => {
+        setResult(verdict);
+        if (verdict.correct) setScore((s) => s + 1);
+        if (!verdict.recorded) setNotRecorded(true);
+      })
+      .catch(() => {
+        // Let them pick again instead of getting stuck on this question.
+        setPicked(null);
+        setCheckError("Couldn't check that answer. Check your connection and tap a choice again.");
+      });
   };
 
   const next = () => {
     if (index + 1 < questions.length) {
       setIndex(index + 1);
       setPicked(null);
+      setResult(null);
     } else {
       setDone(true);
-      // Offline demo has no token; progress is simply not recorded.
-      const token = getStoredToken();
-      if (token) {
-        saveAttempts(answers, token).catch(() => setSaveFailed(true));
-      }
     }
   };
 
@@ -137,7 +146,7 @@ export default function QuizScreen() {
               overflow: "hidden", marginBottom: 18,
             }}>
               <div style={{
-                width: `${((index + (picked === null ? 0 : 1)) / questions.length) * 100}%`,
+                width: `${((index + (result === null ? 0 : 1)) / questions.length) * 100}%`,
                 height: "100%", background: `var(--${cat.tone})`, transition: "width .25s ease",
               }} />
             </div>
@@ -155,32 +164,48 @@ export default function QuizScreen() {
                   <ChoiceButton
                     key={i}
                     label={choice}
-                    state={choiceState(i, picked, current.answer_index)}
+                    state={choiceState(i, picked, result)}
                     disabled={picked !== null}
                     onClick={() => pick(i)}
                   />
                 ))}
               </div>
 
-              {picked !== null && (
-                <div style={{
-                  marginTop: 16, padding: 14, borderRadius: 14,
-                  background: picked === current.answer_index ? "var(--tint-sage)" : "rgba(220,38,38,0.08)",
-                  fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)",
-                }}>
-                  <strong style={{ color: picked === current.answer_index ? "var(--sage)" : "#dc2626" }}>
-                    {picked === current.answer_index ? "Correct." : "Not quite."}
-                  </strong>{" "}
-                  {current.explanation}
+              {picked !== null && result === null && (
+                <div style={{ marginTop: 16, fontSize: 13, color: "var(--ink-mute)", textAlign: "center" }}>
+                  <span className="spin-mini" /> Checking…
                 </div>
               )}
 
-              <button onClick={next} disabled={picked === null} style={{
+              {checkError && (
+                <div style={{
+                  marginTop: 16, padding: 14, borderRadius: 14,
+                  background: "rgba(220,38,38,0.08)",
+                  fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)",
+                }}>
+                  {checkError}
+                </div>
+              )}
+
+              {result && (
+                <div style={{
+                  marginTop: 16, padding: 14, borderRadius: 14,
+                  background: result.correct ? "var(--tint-sage)" : "rgba(220,38,38,0.08)",
+                  fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)",
+                }}>
+                  <strong style={{ color: result.correct ? "var(--sage)" : "#dc2626" }}>
+                    {result.correct ? "Correct." : "Not quite."}
+                  </strong>{" "}
+                  {result.explanation}
+                </div>
+              )}
+
+              <button onClick={next} disabled={result === null} style={{
                 ...primaryButton,
                 width: "100%",
-                background: picked === null ? "var(--line-soft)" : `var(--${cat.tone})`,
-                color: picked === null ? "var(--ink-mute)" : "#fbf6e8",
-                cursor: picked === null ? "not-allowed" : "pointer",
+                background: result === null ? "var(--line-soft)" : `var(--${cat.tone})`,
+                color: result === null ? "var(--ink-mute)" : "#fbf6e8",
+                cursor: result === null ? "not-allowed" : "pointer",
               }}>
                 {index + 1 < questions.length ? "Next question" : "See results"}
               </button>
@@ -202,9 +227,9 @@ export default function QuizScreen() {
             <div style={{ fontSize: 13, color: "var(--ink-mute)", marginTop: 4 }}>
               {Math.round((score / questions.length) * 100)}% · {verdict(score, questions.length)}
             </div>
-            {saveFailed && (
+            {notRecorded && (
               <div style={{ fontSize: 11, color: "var(--ink-mute)", marginTop: 8 }}>
-                Progress couldn't be saved — your score is still above.
+                Offline demo — sign in to save this to your progress.
               </div>
             )}
             <button onClick={load} style={{ ...primaryButton, width: "100%", marginTop: 22 }}>
@@ -225,9 +250,10 @@ export default function QuizScreen() {
   );
 }
 
-function choiceState(index, picked, answerIndex) {
+function choiceState(index, picked, result) {
   if (picked === null) return "idle";
-  if (index === answerIndex) return "correct";
+  if (result === null) return index === picked ? "pending" : "muted";
+  if (index === result.answer_index) return "correct";
   if (index === picked) return "wrong";
   return "muted";
 }
@@ -235,6 +261,7 @@ function choiceState(index, picked, answerIndex) {
 function ChoiceButton({ label, state, disabled, onClick }) {
   const styles = {
     idle: { border: "1.5px solid var(--line)", background: "var(--card)", color: "var(--ink)" },
+    pending: { border: "1.5px solid var(--ink-mute)", background: "var(--card)", color: "var(--ink)" },
     correct: { border: "1.5px solid var(--sage)", background: "var(--tint-sage)", color: "var(--ink)" },
     wrong: { border: "1.5px solid #dc2626", background: "rgba(220,38,38,0.08)", color: "var(--ink)" },
     muted: { border: "1.5px solid var(--line-soft)", background: "var(--card)", color: "var(--ink-mute)" },

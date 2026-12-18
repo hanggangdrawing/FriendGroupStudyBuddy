@@ -8,17 +8,20 @@ class QuestionOut(BaseModel):
     category: str
     prompt: str
     choices: list[str]
-    answer_index: int
-    explanation: str
+    # answer_index and explanation are left out on purpose: the server grades
+    # each answer through POST /study/answer and only then reveals them.
 
 
 class AnswerIn(BaseModel):
     question_id: str
+    choice_index: int = Field(ge=0)
+
+
+class AnswerOut(BaseModel):
     correct: bool
-
-
-class AttemptsIn(BaseModel):
-    answers: list[AnswerIn] = Field(min_length=1, max_length=50)
+    answer_index: int
+    explanation: str
+    recorded: bool  # False for the offline demo (no token), so nothing is saved
 
 
 class ProgressOut(BaseModel):
