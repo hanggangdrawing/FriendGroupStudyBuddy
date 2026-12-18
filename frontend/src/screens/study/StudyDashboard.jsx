@@ -8,18 +8,22 @@ import {
   DECKS, NOTES, ALBUM, SEED_POLLS, findFriend,
   CSE_CATEGORIES,
 } from "../../data/seed";
-import { progress } from "../../lib/api";
+import { progress, notes as fetchNotes } from "../../lib/api";
 import { getStoredToken } from "../../lib/useUser";
 
 export default function StudyDashboard() {
   const navigate = useNavigate();
   const [mastery, setMastery] = useState({});
+  const [notesCount, setNotesCount] = useState(NOTES.length);
 
   useEffect(() => {
     const token = getStoredToken();
     if (!token) return;
     progress(token)
       .then((rows) => setMastery(Object.fromEntries(rows.map((r) => [r.category, r]))))
+      .catch(() => {});
+    fetchNotes(token)
+      .then((rows) => setNotesCount(rows.length))
       .catch(() => {});
   }, []);
 
@@ -127,7 +131,7 @@ export default function StudyDashboard() {
         display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12,
       }}>
         <StudyTile color="var(--terra)" label="Notes" icon="note"
-                   count={`${NOTES.length} shared`}
+                   count={`${notesCount} shared`}
                    onClick={() => navigate("/notes")} />
         <StudyTile color="var(--sage)" label="Polls" icon="poll"
                    count={`${SEED_POLLS.filter(p => p.closesIn !== "Closed").length} live`}

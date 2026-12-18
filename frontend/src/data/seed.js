@@ -223,7 +223,7 @@ export const DECKS = [
 export const findDeck = (id) => DECKS.find((d) => d.id === id) || DECKS[0];
 
 // Notes
-export const NOTES = [
+const RAW_NOTES = [
   {
     id: "n1",
     title: "Sprint 3 plan — Chat feature",
@@ -280,6 +280,8 @@ export const NOTES = [
     ].join("\n"),
   },
 ];
+
+export const NOTES = RAW_NOTES.map((note) => ({ ...note, author: findFriend(note.author) }));
 
 // Album
 export const ALBUM = [
