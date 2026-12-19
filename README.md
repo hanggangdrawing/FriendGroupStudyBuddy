@@ -52,12 +52,13 @@ backend/
   tests/               unittest suite
 frontend/
   src/App.jsx          HashRouter routes, auth guards
-  src/screens/         home, chat, study, battle, timer, profile, polls, notes, album, kanban, flashcards, ai, auth
+  src/screens/         home, chat, study, battle, pomodoro (/timer), profile, polls, notes, album, kanban, flashcards, ai, auth
   src/components/      UI primitives + character widgets
   src/lib/api.js       fetch wrapper + API calls
   src/lib/useUser.js   local session/token storage
   src/data/seed.js     mock data still used by non-wired screens
   capacitor.config.json / android/ (generated, git-ignored)
+neon.ts, package.json  Neon CLI config (used by `neon init`, not by the app)
 render.yaml            Render Blueprint for the API
 .github/workflows/     Android APK + release workflow
 ```
@@ -68,10 +69,10 @@ render.yaml            Render Blueprint for the API
 
 ### Backend (FastAPI + SQLite or Neon)
 
-The app is linked to Neon project `snowy-paper-69686101`; `neon init` wrote its
-credentials to `.env.local` at the repo root (git-ignored) and `backend/config.py`
-loads that first, so the API talks to Neon out of the box. Delete `.env.local` to fall
-back to the local SQLite file at `backend/dev.db`.
+The app is linked to Neon project `snowy-paper-69686101`. `.env.local` is git-ignored,
+so a fresh clone has no Neon credentials and the API uses the local SQLite file at
+`backend/dev.db`. To use Neon, run `neon init` (it writes `.env.local` at the repo root,
+which `backend/config.py` loads first). Delete `.env.local` to go back to SQLite.
 
 ```bash
 cd backend
@@ -140,12 +141,12 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 |---|---|---|
 | `GET /` | — | Health check |
 | `POST /auth/register` | — | Create a user (`username`, `email`, `password`) |
-| `POST /auth/login` | — | Returns a bearer `access_token` |
+| `POST /auth/login` | — | Log in with `email` + `password` (not username); returns a bearer `access_token` |
 | `GET /auth/me` | Bearer | Current user `{id, name, role, color}` |
 | `GET /study/questions?category=&limit=` | — | Random questions for one category (limit 1–50), without the answer key |
 | `POST /study/answer` | Optional | Grade `{question_id, choice_index}` → `{correct, answer_index, explanation, recorded}`; saved to progress only with a token |
 | `GET /study/progress` | Bearer | Per-category answered/correct/unlocked/mastery % |
-| `POST /study/ai/cards` | Bearer | Generate flashcards from pasted notes |
+| `POST /study/ai/cards` | Bearer | Generate flashcards from pasted notes (`text`, `count` 3–10, default 5) |
 | `POST /study/ai/ask` | Bearer | Answer a question from pasted note context |
 | `GET /polls` | Bearer | List polls newest-first with options and voters |
 | `POST /polls` | Bearer | Create a poll (`question`, 2–10 unique `options`) |
@@ -159,7 +160,8 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 ## Android demo APK
 
 The `Android APK` GitHub Actions workflow builds `app-debug.apk` with Capacitor.
-It runs on pushes to `main` or `feature/android-apk`, or on demand via **Actions → Android APK → Run workflow**.
+It runs on pushes to `main` or `feature/android-apk` that change `frontend/` or the workflow file,
+or on demand via **Actions → Android APK → Run workflow**. Backend-only pushes don't make a new APK.
 
 **Releases are the download page:** every build on `main` publishes a GitHub Release
 named `Study Buddy v<version> (build <n>)` with the APK attached.
