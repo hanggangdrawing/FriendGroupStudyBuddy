@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -21,7 +23,11 @@ class AnswerOut(BaseModel):
     correct: bool
     answer_index: int
     explanation: str
-    recorded: bool  # False for the offline demo (no token), so nothing is saved
+    # True only when this answer was saved and counts toward /study/progress.
+    recorded: bool
+    # Why it didn't count: "offline" (no token) or "already_answered" (only the
+    # first answer to a question counts). None when recorded is True.
+    not_recorded_reason: Literal["offline", "already_answered"] | None = None
 
 
 class ProgressOut(BaseModel):

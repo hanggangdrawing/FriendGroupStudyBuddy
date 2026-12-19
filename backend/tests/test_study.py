@@ -2,8 +2,11 @@ import json
 import unittest
 from pathlib import Path
 
+from unittest.mock import patch
+
 from fastapi import HTTPException
 from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from backend.database import Base
@@ -96,16 +99,60 @@ class QuizProgressTest(unittest.TestCase):
 
     def test_progress_groups_by_category(self):
         self.answer("numerical-01", 1, self.user)  # correct
-        self.answer("numerical-01", 0, self.user)  # wrong
-        self.answer("numerical-02", 3, self.user)  # correct
+        self.answer("numerical-02", 0, self.user)  # wrong
         self.answer("verbal-01", 2, self.user)     # wrong
 
         progress = {row.category: row for row in get_progress(self.db, self.user)}
-        self.assertEqual(progress["numerical"].answered, 3)
-        self.assertEqual(progress["numerical"].correct, 2)
+        self.assertEqual(progress["numerical"].answered, 2)
+        self.assertEqual(progress["numerical"].correct, 1)
         self.assertEqual(progress["numerical"].unlocked, 2)
-        self.assertEqual(progress["numerical"].mastery_pct, 67)
+        self.assertEqual(progress["numerical"].mastery_pct, 50)
         self.assertEqual(progress["verbal"].mastery_pct, 0)
+
+    def test_only_first_answer_counts(self):
+        first = self.answer("numerical-01", 0, self.user)   # wrong
+        retake = self.answer("numerical-01", 1, self.user)  # right, but a repeat
+
+        self.assertTrue(first.recorded)
+        self.assertIsNone(first.not_recorded_reason)
+        self.assertTrue(retake.correct)  # still graded for feedback
+        self.assertFalse(retake.recorded)
+        self.assertEqual(retake.not_recorded_reason, "already_answered")
+        self.assertEqual(self.db.query(QuizAnswer).count(), 1)
+
+        progress = get_progress(self.db, self.user)[0]
+        self.assertEqual((progress.answered, progress.correct, progress.mastery_pct), (1, 0, 0))
+
+    def test_retaking_cannot_inflate_progress(self):
+        for _ in range(5):
+            self.answer("numerical-01", 1, self.user)
+
+        progress = get_progress(self.db, self.user)[0]
+        self.assertEqual((progress.answered, progress.correct), (1, 1))
+
+    def test_repeat_rule_is_per_user(self):
+        self.answer("numerical-01", 1, self.db.get(User, "waren"))
+
+        self.assertTrue(self.answer("numerical-01", 1, self.user).recorded)
+
+    def test_database_rejects_duplicate_rows(self):
+        self.db.add(QuizAnswer(user_id="jho", question_id="numerical-01", correct=True))
+        self.db.commit()
+        self.db.add(QuizAnswer(user_id="jho", question_id="numerical-01", correct=False))
+
+        with self.assertRaises(IntegrityError):
+            self.db.commit()
+        self.db.rollback()
+
+    def test_double_tap_race_is_not_counted_twice(self):
+        # Simulate another request saving the same answer between our check and insert.
+        with patch("backend.routes.study._already_answered", return_value=False):
+            self.answer("numerical-01", 1, self.user)
+            result = self.answer("numerical-01", 1, self.user)
+
+        self.assertFalse(result.recorded)
+        self.assertEqual(result.not_recorded_reason, "already_answered")
+        self.assertEqual(self.db.query(QuizAnswer).count(), 1)
 
     def test_progress_is_per_user(self):
         self.answer("numerical-01", 1, self.db.get(User, "waren"))
@@ -117,6 +164,7 @@ class QuizProgressTest(unittest.TestCase):
 
         self.assertTrue(result.correct)
         self.assertFalse(result.recorded)
+        self.assertEqual(result.not_recorded_reason, "offline")
         self.assertEqual(self.db.query(QuizAnswer).count(), 0)
 
     def test_signed_in_answer_is_saved(self):

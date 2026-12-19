@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Integer, cast, distinct, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -43,7 +44,12 @@ def answer(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_user),
 ):
-    """Grade one answer on the server. Signed-in users get it saved to progress."""
+    """Grade one answer on the server.
+
+    Policy (issue #39): only a signed-in user's first answer to a question counts
+    toward progress. Retakes are still graded so the quiz shows feedback, but they
+    are not saved and the response says why.
+    """
     question = db.get(Question, payload.question_id)
     if question is None:
         raise HTTPException(status_code=404, detail="Question not found")
@@ -51,15 +57,36 @@ def answer(
         raise HTTPException(status_code=422, detail="choice_index is out of range")
 
     correct = payload.choice_index == question.answer_index
-    if current_user is not None:
+    reason = None
+    if current_user is None:
+        reason = "offline"
+    elif _already_answered(db, current_user.id, question.id):
+        reason = "already_answered"
+    else:
         db.add(QuizAnswer(user_id=current_user.id, question_id=question.id, correct=correct))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Two requests for the same question at once (e.g. a double tap):
+            # the unique constraint kept the first one.
+            db.rollback()
+            reason = "already_answered"
 
     return AnswerOut(
         correct=correct,
         answer_index=question.answer_index,
         explanation=question.explanation,
-        recorded=current_user is not None,
+        recorded=reason is None,
+        not_recorded_reason=reason,
+    )
+
+
+def _already_answered(db: Session, user_id: str, question_id: str) -> bool:
+    return (
+        db.query(QuizAnswer.id)
+        .filter(QuizAnswer.user_id == user_id, QuizAnswer.question_id == question_id)
+        .first()
+        is not None
     )
 
 
