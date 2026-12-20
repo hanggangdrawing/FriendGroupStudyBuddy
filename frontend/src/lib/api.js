@@ -62,3 +62,11 @@ export const createNote = ({ title, body, pinned }, token) =>
 
 export const updateNote = (noteId, payload, token) =>
   request(`/notes/${noteId}`, { method: "PATCH", body: payload, token });
+
+export const tasks = (token) => request("/tasks", { token });
+
+export const createTask = ({ title, status, assignee }, token) =>
+  request("/tasks", { method: "POST", body: { title, status, assignee }, token });
+
+export const updateTask = (taskId, payload, token) =>
+  request(`/tasks/${taskId}`, { method: "PATCH", body: payload, token });

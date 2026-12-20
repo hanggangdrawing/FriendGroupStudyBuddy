@@ -27,10 +27,11 @@ mobile-first React UI that also ships as an Android demo APK.
 - **Polls** — `GET/POST /polls` and `POST /polls/{id}/vote` store polls, options, and one vote per user (changing a vote moves it). Home previews and votes on the newest poll; Polls screen creates and votes. Offline demo still uses seed polls locally.
 - **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
 - **Notes** — `GET/POST /notes` and `PATCH /notes/{id}` store Markdown notes with pinned ordering and author-only editing. Notes screen lists, opens, creates, and edits notes; the Study tools count comes from the API. Offline demo still uses seed notes locally.
+- **Tasks / project board (Kanban)** — `GET/POST /tasks` and `PATCH /tasks/{id}` store tasks (`todo`/`doing`/`done`) with author and assignee (defaults to the creator; `null` unassigns). The Kanban screen loads tasks, `+` adds one, card moves persist, and the Mine filter uses the real assignee. Offline demo still uses `SEED_TASKS` locally.
 
 **Still mock / local-only (`frontend/src/data/seed.js`):**
 
-- Home timeline, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
+- Home timeline, shared album, flashcard decks (viewing only), profile settings.
 - **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
 - **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
 - **Quiz grading is server-side** — `GET /study/questions` no longer sends the answer key; the server decides correct/incorrect. Still not cheat-proof: answering the same question again is allowed and counts toward progress, so add a per-user limit before progress drives rankings or rewards.
@@ -43,8 +44,8 @@ backend/
   config.py            env loading (.env.local → .env → defaults)
   database.py          SQLAlchemy engine/session
   security.py          JWT bearer dependency
-  routes/              auth.py, study.py, polls.py, chat.py, notes.py
-  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes)
+  routes/              auth.py, study.py, polls.py, chat.py, notes.py, tasks.py
+  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes), task.py (tasks)
   schemas/             Pydantic request/response models
   services/ai.py       OpenAI-compatible cards/ask + local fallback
   scripts/             questions.json (50-question bank) + idempotent seed
@@ -156,6 +157,9 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `GET /notes` | Bearer | List notes pinned-first, then newest |
 | `POST /notes` | Bearer | Create a note (`title`, `body`, optional `pinned`) |
 | `PATCH /notes/{note_id}` | Bearer | Edit your note (`title`, `body`, `pinned`) |
+| `GET /tasks` | Bearer | List tasks newest-first with author and assignee |
+| `POST /tasks` | Bearer | Create a task (`title`; optional `status` `todo`/`doing`/`done`, optional `assignee` user id; defaults to you in `todo`) |
+| `PATCH /tasks/{task_id}` | Bearer | Edit a task (`title`, `status`, `assignee`; `assignee: null` unassigns) |
 
 ## Android demo APK
 
