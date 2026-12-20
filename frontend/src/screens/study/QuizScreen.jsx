@@ -17,12 +17,15 @@ export default function QuizScreen() {
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState(null);
-  // Server's verdict for the current question: { correct, answer_index, explanation, recorded }
+  // Server's verdict for the current question:
+  // { correct, answer_index, explanation, recorded, not_recorded_reason }
   const [result, setResult] = useState(null);
   const [checkError, setCheckError] = useState("");
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
-  const [notRecorded, setNotRecorded] = useState(false);
+  const [offline, setOffline] = useState(false);
+  // Questions answered before: graded again, but only the first answer counts.
+  const [repeats, setRepeats] = useState(0);
 
   const requestQuestions = useCallback(() => {
     fetchQuestionsApi(categoryId, QUESTION_COUNT)
@@ -45,7 +48,8 @@ export default function QuizScreen() {
     setCheckError("");
     setScore(0);
     setDone(false);
-    setNotRecorded(false);
+    setOffline(false);
+    setRepeats(0);
     requestQuestions();
   };
 
@@ -76,7 +80,8 @@ export default function QuizScreen() {
       .then((verdict) => {
         setResult(verdict);
         if (verdict.correct) setScore((s) => s + 1);
-        if (!verdict.recorded) setNotRecorded(true);
+        if (verdict.not_recorded_reason === "offline") setOffline(true);
+        if (verdict.not_recorded_reason === "already_answered") setRepeats((n) => n + 1);
       })
       .catch(() => {
         // Let them pick again instead of getting stuck on this question.
@@ -197,6 +202,11 @@ export default function QuizScreen() {
                     {result.correct ? "Correct." : "Not quite."}
                   </strong>{" "}
                   {result.explanation}
+                  {result.not_recorded_reason === "already_answered" && (
+                    <div style={{ marginTop: 6, fontSize: 11, color: "var(--ink-mute)" }}>
+                      You've answered this before — only your first answer counts toward progress.
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -227,9 +237,16 @@ export default function QuizScreen() {
             <div style={{ fontSize: 13, color: "var(--ink-mute)", marginTop: 4 }}>
               {Math.round((score / questions.length) * 100)}% · {verdict(score, questions.length)}
             </div>
-            {notRecorded && (
+            {offline && (
               <div style={{ fontSize: 11, color: "var(--ink-mute)", marginTop: 8 }}>
                 Offline demo — sign in to save this to your progress.
+              </div>
+            )}
+            {!offline && repeats > 0 && (
+              <div style={{ fontSize: 11, color: "var(--ink-mute)", marginTop: 8 }}>
+                {repeats === questions.length
+                  ? "All repeats — this round is practice only. Your progress keeps your first answers."
+                  : `${repeats} of ${questions.length} were repeats and didn't change your progress.`}
               </div>
             )}
             <button onClick={load} style={{ ...primaryButton, width: "100%", marginTop: 22 }}>
