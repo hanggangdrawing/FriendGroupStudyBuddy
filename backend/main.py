@@ -7,6 +7,7 @@ from backend.routes.chat import router as chat_router
 from backend.routes.notes import router as notes_router
 from backend.routes.polls import router as polls_router
 from backend.routes.study import router as study_router
+from backend.routes.tasks import router as tasks_router
 
 app = FastAPI(
     title="Hanggangdrawing API",
@@ -27,6 +28,7 @@ app.include_router(study_router, prefix="/study", tags=["study"])
 app.include_router(polls_router, prefix="/polls", tags=["polls"])
 app.include_router(chat_router, prefix="/chat", tags=["chat"])
 app.include_router(notes_router, prefix="/notes", tags=["notes"])
+app.include_router(tasks_router, prefix="/tasks", tags=["tasks"])
 
 @app.get("/", tags=["health"])
 def root():
