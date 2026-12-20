@@ -4,7 +4,7 @@ Keeps each user's first answer to a question and drops later repeats, then adds 
 unique constraint so only the first answer can ever count toward progress.
 
 Revision ID: a7e3d9c1b5f2
-Revises: c4d8e2f1a7b3
+Revises: a7d3e9c1b5f2
 Create Date: 2026-12-20 00:10:00.000000
 
 """
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'a7e3d9c1b5f2'
-down_revision: Union[str, None] = 'c4d8e2f1a7b3'
+down_revision: Union[str, None] = 'a7d3e9c1b5f2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
