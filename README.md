@@ -22,18 +22,20 @@ mobile-first React UI that also ships as an Android demo APK.
 **Backend-backed (real):**
 
 - **Auth** — `POST /auth/register`, `POST /auth/login`, `GET /auth/me`. The login screen also has **Continue offline (demo)** which stores a seed user locally and skips the API.
-- **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; each pick is graded on the server by `POST /study/answer`, which returns the correct choice and explanation for instant feedback. Signed-in users' answers are saved as they go, and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
+- **CSE mock exam** — 50-question bank (10 per category: numerical, analytical, verbal, clerical, general). `GET /study/questions` returns a random sample; each pick is graded on the server by `POST /study/answer`, which returns the correct choice and explanation for instant feedback. Signed-in users' answers are saved as they go (only the first answer to each question counts — retakes are graded but don't change progress), and the Study dashboard's category counts + mastery bars come from `GET /study/progress`.
 - **Study buddy AI** — `POST /study/ai/cards` turns pasted notes into fill-in-the-blank flashcards; `POST /study/ai/ask` answers questions from that note context. Works without a key via local extraction; falls back to local on provider errors.
 - **Polls** — `GET/POST /polls` and `POST /polls/{id}/vote` store polls, options, and one vote per user (changing a vote moves it). Home previews and votes on the newest poll; Polls screen creates and votes. Offline demo still uses seed polls locally.
 - **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
 - **Notes** — `GET/POST /notes` and `PATCH /notes/{id}` store Markdown notes with pinned ordering and author-only editing. Notes screen lists, opens, creates, and edits notes; the Study tools count comes from the API. Offline demo still uses seed notes locally.
+- **Tasks / project board (Kanban)** — `GET/POST /tasks` and `PATCH /tasks/{id}` store tasks (`todo`/`doing`/`done`) with author and assignee (defaults to the creator; `null` unassigns). The Kanban screen loads tasks, `+` adds one, card moves persist, and the Mine filter uses the real assignee. Offline demo still uses `SEED_TASKS` locally.
 
 **Still mock / local-only (`frontend/src/data/seed.js`):**
 
-- Home timeline, shared album, tasks/kanban, flashcard decks (viewing only), profile settings.
+- Home timeline, shared album, profile settings.
+- **Flashcard decks** — the API is built (`/decks`: shared decks, cards, per-user known/unknown progress), but the Study and Flashcard screens still read seed decks. Wiring the screens is next (#33).
 - **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
 - **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
-- **Quiz grading is server-side** — `GET /study/questions` no longer sends the answer key; the server decides correct/incorrect. Still not cheat-proof: answering the same question again is allowed and counts toward progress, so add a per-user limit before progress drives rankings or rewards.
+- **Quiz grading is server-side** — `GET /study/questions` no longer sends the answer key; the server decides correct/incorrect. Only a user's **first answer to each question** counts toward progress (enforced by a unique `(user_id, question_id)` constraint), so retaking a quiz can't inflate mastery. Trade-off: mastery reflects first tries only, and retakes are practice.
 
 ## Project structure
 
@@ -43,8 +45,8 @@ backend/
   config.py            env loading (.env.local → .env → defaults)
   database.py          SQLAlchemy engine/session
   security.py          JWT bearer dependency
-  routes/              auth.py, study.py, polls.py, chat.py, notes.py
-  models/              user.py, question.py, attempt.py (quiz_answers), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes)
+  routes/              auth.py, study.py, polls.py, chat.py, notes.py, tasks.py, decks.py
+  models/              user.py, question.py, attempt.py (quiz_answers, one per user+question), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes), task.py (tasks), deck.py (decks, cards, card_progress)
   schemas/             Pydantic request/response models
   services/ai.py       OpenAI-compatible cards/ask + local fallback
   scripts/             questions.json (50-question bank) + idempotent seed
@@ -52,12 +54,13 @@ backend/
   tests/               unittest suite
 frontend/
   src/App.jsx          HashRouter routes, auth guards
-  src/screens/         home, chat, study, battle, timer, profile, polls, notes, album, kanban, flashcards, ai, auth
+  src/screens/         home, chat, study, battle, pomodoro (/timer), profile, polls, notes, album, kanban, flashcards, ai, auth
   src/components/      UI primitives + character widgets
   src/lib/api.js       fetch wrapper + API calls
   src/lib/useUser.js   local session/token storage
   src/data/seed.js     mock data still used by non-wired screens
   capacitor.config.json / android/ (generated, git-ignored)
+neon.ts, package.json  Neon CLI config (used by `neon init`, not by the app)
 render.yaml            Render Blueprint for the API
 .github/workflows/     Android APK + release workflow
 ```
@@ -68,10 +71,10 @@ render.yaml            Render Blueprint for the API
 
 ### Backend (FastAPI + SQLite or Neon)
 
-The app is linked to Neon project `snowy-paper-69686101`; `neon init` wrote its
-credentials to `.env.local` at the repo root (git-ignored) and `backend/config.py`
-loads that first, so the API talks to Neon out of the box. Delete `.env.local` to fall
-back to the local SQLite file at `backend/dev.db`.
+The app is linked to Neon project `snowy-paper-69686101`. `.env.local` is git-ignored,
+so a fresh clone has no Neon credentials and the API uses the local SQLite file at
+`backend/dev.db`. To use Neon, run `neon init` (it writes `.env.local` at the repo root,
+which `backend/config.py` loads first). Delete `.env.local` to go back to SQLite.
 
 ```bash
 cd backend
@@ -140,12 +143,12 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 |---|---|---|
 | `GET /` | — | Health check |
 | `POST /auth/register` | — | Create a user (`username`, `email`, `password`) |
-| `POST /auth/login` | — | Returns a bearer `access_token` |
+| `POST /auth/login` | — | Log in with `email` + `password` (not username); returns a bearer `access_token` |
 | `GET /auth/me` | Bearer | Current user `{id, name, role, color}` |
 | `GET /study/questions?category=&limit=` | — | Random questions for one category (limit 1–50), without the answer key |
-| `POST /study/answer` | Optional | Grade `{question_id, choice_index}` → `{correct, answer_index, explanation, recorded}`; saved to progress only with a token |
-| `GET /study/progress` | Bearer | Per-category answered/correct/unlocked/mastery % |
-| `POST /study/ai/cards` | Bearer | Generate flashcards from pasted notes |
+| `POST /study/answer` | Optional | Grade `{question_id, choice_index}` → `{correct, answer_index, explanation, recorded, not_recorded_reason}`. Saved only on a user's first answer to that question; otherwise `not_recorded_reason` is `"offline"` (no token) or `"already_answered"` |
+| `GET /study/progress` | Bearer | Per-category answered/correct/unlocked/mastery %, from first answers only |
+| `POST /study/ai/cards` | Bearer | Generate flashcards from pasted notes (`text`, `count` 3–10, default 5) |
 | `POST /study/ai/ask` | Bearer | Answer a question from pasted note context |
 | `GET /polls` | Bearer | List polls newest-first with options and voters |
 | `POST /polls` | Bearer | Create a poll (`question`, 2–10 unique `options`) |
@@ -155,11 +158,21 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `GET /notes` | Bearer | List notes pinned-first, then newest |
 | `POST /notes` | Bearer | Create a note (`title`, `body`, optional `pinned`) |
 | `PATCH /notes/{note_id}` | Bearer | Edit your note (`title`, `body`, `pinned`) |
+| `GET /tasks` | Bearer | List tasks newest-first with author and assignee |
+| `POST /tasks` | Bearer | Create a task (`title`; optional `status` `todo`/`doing`/`done`, optional `assignee` user id; defaults to you in `todo`) |
+| `PATCH /tasks/{task_id}` | Bearer | Edit a task (`title`, `status`, `assignee`; `assignee: null` unassigns) |
+| `GET /decks` | Bearer | List shared decks newest-first with `card_count` and your `known_count` |
+| `POST /decks` | Bearer | Create a deck (`title`, optional `subtitle`, `color` `#RRGGBB`, up to 100 `cards` of `{question, answer}`) |
+| `GET /decks/{deck_id}` | Bearer | A deck with its cards and your mark on each (`known`: true/false/null) |
+| `POST /decks/{deck_id}/cards` | Bearer | Add a card (`question`, `answer`); deck owner only |
+| `PUT /decks/{deck_id}/cards/{card_id}/progress` | Bearer | Mark a card known/unknown for you (`known`); marking again replaces it |
+| `DELETE /decks/{deck_id}/progress` | Bearer | Clear your marks on a deck to start over |
 
 ## Android demo APK
 
 The `Android APK` GitHub Actions workflow builds `app-debug.apk` with Capacitor.
-It runs on pushes to `main` or `feature/android-apk`, or on demand via **Actions → Android APK → Run workflow**.
+It runs on pushes to `main` or `feature/android-apk` that change `frontend/` or the workflow file,
+or on demand via **Actions → Android APK → Run workflow**. Backend-only pushes don't make a new APK.
 
 **Releases are the download page:** every build on `main` publishes a GitHub Release
 named `Study Buddy v<version> (build <n>)` with the APK attached.
