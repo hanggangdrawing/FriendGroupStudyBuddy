@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -6,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from backend.database import Base
+from backend.models.deck import CardProgress
 from backend.models.user import User
 from backend.routes.decks import add_card, create_deck, get_deck, list_decks, set_progress
 from backend.schemas.decks import CardCreate, DeckCreate, ProgressIn
@@ -98,6 +100,25 @@ class DecksTest(unittest.TestCase):
 
         set_progress(deck.id, card.id, ProgressIn(known=False), self.db, self.jho)
         self.assertFalse(get_deck(deck.id, self.db, self.jho).cards[0].known)
+
+    def test_double_tap_on_progress_does_not_crash(self):
+        # Two quick taps: both requests see "no progress row yet" and both try to
+        # insert one. The second insert hits the unique constraint; it should
+        # update the row instead of returning a 500.
+        deck = create_deck(
+            DeckCreate(title="Deck", cards=[CardCreate(question="Q", answer="A")]),
+            self.db,
+            self.jho,
+        )
+        card = deck.cards[0]
+        set_progress(deck.id, card.id, ProgressIn(known=False), self.db, self.jho)
+
+        with patch("backend.routes.decks._find_progress", return_value=None):
+            result = set_progress(deck.id, card.id, ProgressIn(known=True), self.db, self.jho)
+
+        self.assertEqual((result.card_id, result.known), (card.id, True))
+        self.assertEqual(self.db.query(CardProgress).count(), 1)
+        self.assertTrue(get_deck(deck.id, self.db, self.jho).cards[0].known)
 
     def test_progress_rejects_card_from_another_deck_and_missing(self):
         first = create_deck(

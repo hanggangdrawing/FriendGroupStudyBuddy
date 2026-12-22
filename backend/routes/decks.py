@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -34,6 +35,14 @@ def _deck_out(deck: Deck, progress: dict[int, bool]) -> DeckOut:
         ],
         created_at=deck.created_at,
         updated_at=deck.updated_at,
+    )
+
+
+def _find_progress(db: Session, user_id: str, card_id: int) -> CardProgress | None:
+    return (
+        db.query(CardProgress)
+        .filter(CardProgress.user_id == user_id, CardProgress.card_id == card_id)
+        .first()
     )
 
 
@@ -110,14 +119,19 @@ def set_progress(
     if not card or card.deck_id != deck_id:
         raise HTTPException(status_code=404, detail="Card not found")
 
-    progress = (
-        db.query(CardProgress)
-        .filter(CardProgress.user_id == current_user.id, CardProgress.card_id == card_id)
-        .first()
-    )
+    progress = _find_progress(db, current_user.id, card_id)
     if progress:
         progress.known = payload.known
     else:
         db.add(CardProgress(user_id=current_user.id, card_id=card_id, known=payload.known))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Double tap: another request created this user's row for the card after
+        # our lookup. The unique constraint stopped a duplicate; update that row.
+        db.rollback()
+        db.query(CardProgress).filter(
+            CardProgress.user_id == current_user.id, CardProgress.card_id == card_id
+        ).update({"known": payload.known})
+        db.commit()
     return ProgressOut(card_id=card_id, known=payload.known)
