@@ -116,7 +116,7 @@ function StudyTile({ color, label, icon, count, onClick }) {
 }
 
 function DeckCard({ deck, onClick, index }) {
-  const owner = findFriend(deck.owner);
+  const owner = typeof deck.owner === "object" ? deck.owner : findFriend(deck.owner);
   return (
     <button onClick={onClick} className="fade-up" style={{
       animationDelay: `${index * 0.04}s`,

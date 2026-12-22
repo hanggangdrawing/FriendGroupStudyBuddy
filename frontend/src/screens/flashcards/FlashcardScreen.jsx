@@ -1,34 +1,133 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import IconButton from "../../components/ui/IconButton";
 import Icon from "../../components/ui/Icon";
-import { findDeck, findFriend } from "../../data/seed";
+import { findDeck, findFriend, DECKS } from "../../data/seed";
+import { getStoredToken } from "../../lib/useUser";
+import { deck as fetchDeck, addCard, setCardProgress } from "../../lib/api";
 
 export default function FlashcardScreen() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const deck = findDeck(id);
-
+  const token = getStoredToken();
+  const [deck, setDeck] = useState(() => (token ? null : findDeck(id)));
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [knownCount, setKnownCount] = useState(0);
+  const [loading, setLoading] = useState(Boolean(token));
+  const [error, setError] = useState("");
+  const [adding, setAdding] = useState(null);
+  const [savingCard, setSavingCard] = useState(false);
 
-  const card = deck.cards[idx];
-  const isLast = idx === deck.cards.length - 1;
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetchDeck(id, token)
+      .then((row) => {
+        if (!active) return;
+        setDeck(row);
+        setIdx(0);
+        setFlipped(false);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message || "Couldn't load deck.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, token]);
+
+  if (loading) return <MessageScreen text="Loading deck…" onBack={() => navigate("/study")} />;
+  if (!deck) return <MessageScreen text={error || "Deck not found."} onBack={() => navigate("/study")} />;
+
+  const cards = deck.cards;
+  const card = cards[idx];
+  const isLast = idx === cards.length - 1;
+  const knownCount = cards.filter((c) => c.known).length;
+  const owner = typeof deck.owner === "object" ? deck.owner : findFriend(deck.owner);
+
+  const updateKnown = (cardId, known) => {
+    setDeck((prev) => {
+      const next = {
+        ...prev,
+        cards: prev.cards.map((c) => c.id === cardId ? { ...c, known } : c),
+      };
+      if (!token) {
+        const stored = DECKS.find((d) => d.id === next.id);
+        if (stored) Object.assign(stored, next);
+      }
+      return next;
+    });
+    if (token) {
+      setCardProgress(deck.id, cardId, known, token).catch((err) => {
+        setError(err.message || "Couldn't save progress.");
+      });
+    }
+  };
 
   const next = (known) => {
-    if (known) setKnownCount((k) => k + 1);
+    if (!card) return;
+    updateKnown(card.id, known);
     setFlipped(false);
-    if (!isLast) {
-      setTimeout(() => setIdx((i) => i + 1), 140);
-    }
+    if (!isLast) setTimeout(() => setIdx((i) => i + 1), 140);
   };
 
   const reset = () => {
     setIdx(0);
     setFlipped(false);
-    setKnownCount(0);
   };
+
+  const startAdd = () => {
+    setError("");
+    setAdding({ question: "", answer: "" });
+  };
+
+  const saveCard = async () => {
+    if (!adding || savingCard) return;
+    const question = adding.question.trim();
+    const answer = adding.answer.trim();
+    if (!question || !answer) return;
+
+    setSavingCard(true);
+    if (!token) {
+      const created = { id: `${deck.id}-c${Date.now()}`, question, answer, known: false };
+      setDeck((prev) => {
+        const next = { ...prev, cards: [...prev.cards, created] };
+        const stored = DECKS.find((d) => d.id === next.id);
+        if (stored) Object.assign(stored, next);
+        return next;
+      });
+      setAdding(null);
+      setSavingCard(false);
+      return;
+    }
+
+    try {
+      const created = await addCard(deck.id, { question, answer }, token);
+      setDeck((prev) => ({ ...prev, cards: [...prev.cards, { ...created, known: false }] }));
+      setAdding(null);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Couldn't add card.");
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
+  if (adding) {
+    return (
+      <AddCardScreen
+        draft={adding}
+        setDraft={setAdding}
+        onCancel={() => { setAdding(null); setError(""); }}
+        onSave={saveCard}
+        saving={savingCard}
+        error={error}
+      />
+    );
+  }
 
   return (
     <div className="paper-bg" style={{ width: "100%", minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -41,43 +140,74 @@ export default function FlashcardScreen() {
             fontFamily: "var(--font-display)", fontWeight: 700,
             fontSize: 18, color: "var(--ink)",
           }}>{deck.title}</div>
-          <div style={{ fontSize: 11, color: "var(--ink-mute)" }}>{idx + 1} of {deck.cards.length}</div>
+          <div style={{ fontSize: 11, color: "var(--ink-mute)" }}>
+            {cards.length ? `${idx + 1} of ${cards.length}` : "No cards yet"}
+          </div>
         </div>
-        <IconButton name="more" size={36} />
+        <IconButton name="plus" size={36} onClick={startAdd} />
       </div>
 
-      <div style={{ padding: "0 22px 8px" }}>
-        <div style={{ height: 4, background: "var(--line-soft)", borderRadius: 2, overflow: "hidden" }}>
-          <div style={{
-            height: "100%", width: `${((idx + (flipped ? 1 : 0)) / deck.cards.length) * 100}%`,
-            background: deck.color, transition: "width 0.3s",
-          }} />
+      {error && (
+        <div style={{
+          margin: "0 22px 8px", padding: "8px 12px", borderRadius: 10,
+          background: "var(--paper-soft)", fontSize: 11, color: "#dc2626", fontWeight: 600,
+        }}>{error}</div>
+      )}
+
+      {cards.length > 0 && (
+        <div style={{ padding: "0 22px 8px" }}>
+          <div style={{ height: 4, background: "var(--line-soft)", borderRadius: 2, overflow: "hidden" }}>
+            <div style={{
+              height: "100%", width: `${((idx + (flipped ? 1 : 0)) / cards.length) * 100}%`,
+              background: deck.color, transition: "width 0.3s",
+            }} />
+          </div>
         </div>
-      </div>
+      )}
 
       <div style={{
         flex: 1, padding: "16px 22px 22px",
         display: "flex", flexDirection: "column", alignItems: "stretch", justifyContent: "center",
       }}>
-        <div className="flip-scene">
-          <div
-            className={"flip-card" + (flipped ? " is-flipped" : "")}
-            onClick={() => setFlipped((f) => !f)}
-          >
-            <CardFace deck={deck} text={card.q} side="front" />
-            <CardFace deck={deck} text={card.a} side="back" />
+        {cards.length === 0 ? (
+          <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--ink)" }}>
+              No cards yet
+            </div>
+            <div style={{ fontSize: 13, color: "var(--ink-mute)" }}>
+              Add the first question and answer to start studying.
+            </div>
+            <button onClick={startAdd} className="btn btn-accent" style={{ padding: "14px 18px" }}>
+              <Icon name="plus" size={16} /> Add first card
+            </button>
           </div>
-        </div>
-        <div style={{
-          textAlign: "center", marginTop: 14,
-          fontSize: 12, color: "var(--ink-mute)", letterSpacing: 0.2,
-        }}>
-          {flipped ? "Tap to flip back" : "Tap card to reveal"}
-        </div>
+        ) : (
+          <>
+            <div className="flip-scene">
+              <div
+                className={"flip-card" + (flipped ? " is-flipped" : "")}
+                onClick={() => setFlipped((f) => !f)}
+              >
+                <CardFace deck={deck} owner={owner} text={card.question} side="front" />
+                <CardFace deck={deck} owner={owner} text={card.answer} side="back" />
+              </div>
+            </div>
+            <div style={{
+              textAlign: "center", marginTop: 14,
+              fontSize: 12, color: "var(--ink-mute)", letterSpacing: 0.2,
+            }}>
+              {flipped ? "Tap to flip back" : "Tap card to reveal"}
+            </div>
+          </>
+        )}
       </div>
 
       <div style={{ padding: "0 22px 32px", display: "flex", gap: 10 }}>
-        {!isLast || flipped ? (
+        {cards.length === 0 ? (
+          <button onClick={startAdd} className="btn btn-accent" style={{ flex: 1, padding: "14px 18px" }}>
+            <Icon name="plus" size={16} /> Add card
+          </button>
+        ) : !isLast || flipped ? (
           <>
             <button onClick={() => next(false)} className="btn" style={{
               flex: 1, background: "var(--paper-soft)", color: "var(--ink)",
@@ -93,7 +223,7 @@ export default function FlashcardScreen() {
           </>
         ) : (
           <button onClick={reset} className="btn btn-accent" style={{ flex: 1, padding: "14px 18px" }}>
-            <Icon name="reset" size={16} /> Done · {knownCount}/{deck.cards.length} known
+            <Icon name="reset" size={16} /> Done · {knownCount}/{cards.length} known
           </button>
         )}
       </div>
@@ -101,7 +231,71 @@ export default function FlashcardScreen() {
   );
 }
 
-function CardFace({ deck, text, side }) {
+function MessageScreen({ text, onBack }) {
+  return (
+    <div className="paper-bg" style={{ width: "100%", minHeight: "100vh", paddingBottom: 40 }}>
+      <div style={{ padding: "62px 18px 8px", display: "flex", alignItems: "center", gap: 10 }}>
+        <IconButton name="back" size={36} onClick={onBack} />
+      </div>
+      <div style={{ padding: "24px 24px", fontSize: 14, color: "var(--ink-mute)" }}>{text}</div>
+    </div>
+  );
+}
+
+function AddCardScreen({ draft, setDraft, onCancel, onSave, saving, error }) {
+  const canSave = Boolean(draft.question.trim() && draft.answer.trim()) && !saving;
+  return (
+    <div className="paper-bg" style={{ width: "100%", minHeight: "100vh", paddingBottom: 40 }}>
+      <div style={{ padding: "62px 18px 8px", display: "flex", alignItems: "center", gap: 10 }}>
+        <IconButton name="back" size={36} onClick={onCancel} />
+        <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "var(--ink)" }}>
+          Add card
+        </div>
+        <button onClick={onSave} disabled={!canSave} style={{
+          padding: "8px 16px", borderRadius: 999, border: "none",
+          background: canSave ? "var(--accent)" : "var(--paper-soft)",
+          color: canSave ? "#fbf6e8" : "var(--ink-mute)",
+          fontSize: 12, fontWeight: 700,
+        }}>{saving ? "Adding…" : "Add"}</button>
+      </div>
+
+      <div style={{ padding: "8px 22px 24px", display: "flex", flexDirection: "column", gap: 12 }}>
+        <textarea
+          value={draft.question}
+          onChange={(e) => setDraft({ ...draft, question: e.target.value })}
+          placeholder="Question"
+          rows={4}
+          style={{
+            width: "100%", resize: "vertical", border: "0.5px solid var(--card-edge)",
+            borderRadius: 14, background: "var(--card)", padding: "14px 16px",
+            outline: "none", fontFamily: "var(--font-body)", fontSize: 14,
+            lineHeight: 1.55, color: "var(--ink)",
+          }}
+        />
+        <textarea
+          value={draft.answer}
+          onChange={(e) => setDraft({ ...draft, answer: e.target.value })}
+          placeholder="Answer"
+          rows={4}
+          style={{
+            width: "100%", resize: "vertical", border: "0.5px solid var(--card-edge)",
+            borderRadius: 14, background: "var(--card)", padding: "14px 16px",
+            outline: "none", fontFamily: "var(--font-body)", fontSize: 14,
+            lineHeight: 1.55, color: "var(--ink)",
+          }}
+        />
+        {error && (
+          <div style={{
+            padding: "8px 12px", borderRadius: 10, background: "var(--paper-soft)",
+            fontSize: 11, color: "#dc2626", fontWeight: 600,
+          }}>{error}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CardFace({ deck, owner, text, side }) {
   const isBack = side === "back";
   return (
     <div
@@ -123,7 +317,7 @@ function CardFace({ deck, text, side }) {
       <span style={{
         position: "absolute", bottom: 18, fontSize: 11,
         opacity: 0.5, letterSpacing: 0.2,
-      }}>by {findFriend(deck.owner).name}</span>
+      }}>by {owner.name}</span>
     </div>
   );
 }

@@ -3,21 +3,30 @@ import { useNavigate } from "react-router-dom";
 import AppNavBar from "../../components/ui/AppNavBar";
 import Avatar from "../../components/ui/Avatar";
 import Icon from "../../components/ui/Icon";
+import IconButton from "../../components/ui/IconButton";
 import SectionHead from "../../components/ui/SectionHead";
 import {
   DECKS, NOTES, ALBUM, SEED_POLLS, findFriend,
   CSE_CATEGORIES,
 } from "../../data/seed";
-import { progress, notes as fetchNotes } from "../../lib/api";
-import { getStoredToken } from "../../lib/useUser";
+import { progress, notes as fetchNotes, decks as fetchDecks, createDeck } from "../../lib/api";
+import { getStoredToken, useUser } from "../../lib/useUser";
+
+const DECK_COLORS = ["#6E7B4F", "#B8553A", "#C9924A", "#8A3E58"];
 
 export default function StudyDashboard() {
   const navigate = useNavigate();
+  const user = useUser();
+  const token = getStoredToken();
   const [mastery, setMastery] = useState({});
   const [notesCount, setNotesCount] = useState(NOTES.length);
+  const [decks, setDecks] = useState(() => (token ? [] : DECKS));
+  const [decksLoading, setDecksLoading] = useState(Boolean(token));
+  const [newDeck, setNewDeck] = useState(null);
+  const [savingDeck, setSavingDeck] = useState(false);
+  const [deckError, setDeckError] = useState("");
 
   useEffect(() => {
-    const token = getStoredToken();
     if (!token) return;
     progress(token)
       .then((rows) => setMastery(Object.fromEntries(rows.map((r) => [r.category, r]))))
@@ -25,7 +34,67 @@ export default function StudyDashboard() {
     fetchNotes(token)
       .then((rows) => setNotesCount(rows.length))
       .catch(() => {});
-  }, []);
+    fetchDecks(token)
+      .then((rows) => {
+        setDecks(rows);
+        setDecksLoading(false);
+      })
+      .catch(() => setDecksLoading(false));
+  }, [token]);
+
+  const startNewDeck = () => {
+    setDeckError("");
+    setNewDeck({ title: "", subtitle: "", color: DECK_COLORS[0] });
+  };
+
+  const saveDeck = async () => {
+    if (!newDeck || savingDeck) return;
+    const title = newDeck.title.trim();
+    if (!title) return;
+
+    setSavingDeck(true);
+    const payload = {
+      title,
+      subtitle: newDeck.subtitle.trim(),
+      color: newDeck.color,
+      cards: [],
+    };
+
+    if (!token) {
+      const created = { id: `d${Date.now()}`, ...payload, owner: user, cards: [] };
+      DECKS.unshift(created);
+      setDecks((prev) => [created, ...prev]);
+      setNewDeck(null);
+      setSavingDeck(false);
+      navigate(`/decks/${created.id}`);
+      return;
+    }
+
+    try {
+      const created = await createDeck(payload, token);
+      setDecks((prev) => [created, ...prev]);
+      setNewDeck(null);
+      setDeckError("");
+      navigate(`/decks/${created.id}`);
+    } catch (err) {
+      setDeckError(err.message || "Couldn't create deck.");
+    } finally {
+      setSavingDeck(false);
+    }
+  };
+
+  if (newDeck) {
+    return (
+      <NewDeckScreen
+        draft={newDeck}
+        setDraft={setNewDeck}
+        onCancel={() => { setNewDeck(null); setDeckError(""); }}
+        onSave={saveDeck}
+        saving={savingDeck}
+        error={deckError}
+      />
+    );
+  }
 
   return (
     <div className="paper-bg" style={{ width: "100%", minHeight: "100%" }}>
@@ -144,10 +213,18 @@ export default function StudyDashboard() {
                    onClick={() => navigate("/album")} />
       </div>
 
-      <SectionHead>Flashcard decks</SectionHead>
+      <SectionHead action={{ label: "New deck", onClick: startNewDeck }}>Flashcard decks</SectionHead>
 
       <div style={{ padding: "0 22px 24px", display: "flex", flexDirection: "column", gap: 12 }}>
-        {DECKS.map((d, i) => (
+        {decksLoading && (
+          <div style={{ fontSize: 12, color: "var(--ink-mute)" }}>Loading decks…</div>
+        )}
+        {!decksLoading && decks.length === 0 && (
+          <div style={{ fontSize: 13, color: "var(--ink-mute)" }}>
+            No decks yet. Tap New deck to make the first one.
+          </div>
+        )}
+        {decks.map((d, i) => (
           <DeckCard key={d.id} deck={d} index={i} onClick={() => navigate(`/decks/${d.id}`)} />
         ))}
       </div>
@@ -254,7 +331,7 @@ function StudyTile({ color, label, icon, count, onClick }) {
 }
 
 function DeckCard({ deck, onClick, index }) {
-  const owner = findFriend(deck.owner);
+  const owner = typeof deck.owner === "object" ? deck.owner : findFriend(deck.owner);
   return (
     <button onClick={onClick} className="fade-up" style={{
       animationDelay: `${index * 0.04}s`,
@@ -295,5 +372,76 @@ function DeckCard({ deck, onClick, index }) {
       </div>
       <Icon name="back" size={16} stroke="var(--ink-mute)" style={{ transform: "rotate(180deg)" }} />
     </button>
+  );
+}
+
+function NewDeckScreen({ draft, setDraft, onCancel, onSave, saving, error }) {
+  const canSave = Boolean(draft.title.trim()) && !saving;
+  return (
+    <div className="paper-bg" style={{ width: "100%", minHeight: "100vh", paddingBottom: 40 }}>
+      <div style={{ padding: "62px 18px 8px", display: "flex", alignItems: "center", gap: 10 }}>
+        <IconButton name="back" size={36} onClick={onCancel} />
+        <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "var(--ink)" }}>
+          New deck
+        </div>
+        <button onClick={onSave} disabled={!canSave} style={{
+          padding: "8px 16px", borderRadius: 999, border: "none",
+          background: canSave ? "var(--accent)" : "var(--paper-soft)",
+          color: canSave ? "#fbf6e8" : "var(--ink-mute)",
+          fontSize: 12, fontWeight: 700,
+        }}>{saving ? "Creating…" : "Create"}</button>
+      </div>
+
+      <div style={{ padding: "8px 22px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
+        <input
+          value={draft.title}
+          onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+          placeholder="Deck title"
+          style={{
+            border: "none", borderBottom: "0.5px solid var(--line-soft)",
+            background: "transparent", outline: "none", padding: "8px 0",
+            fontFamily: "var(--font-display)", fontWeight: 700,
+            fontSize: 28, color: "var(--ink)",
+          }}
+        />
+        <input
+          value={draft.subtitle}
+          onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
+          placeholder="Short description (optional)"
+          style={{
+            border: "0.5px solid var(--card-edge)", borderRadius: 12,
+            background: "var(--card)", outline: "none", padding: "12px 14px",
+            fontFamily: "var(--font-body)", fontSize: 14, color: "var(--ink)",
+          }}
+        />
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-mute)", marginBottom: 8 }}>
+            CARD COLOR
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            {DECK_COLORS.map((color) => (
+              <button
+                key={color}
+                onClick={() => setDraft({ ...draft, color })}
+                aria-label={`Use ${color}`}
+                style={{
+                  width: 34, height: 34, borderRadius: 17, background: color,
+                  border: draft.color === color ? "2px solid var(--ink)" : "2px solid transparent",
+                }}
+              />
+            ))}
+          </div>
+        </div>
+        <div style={{ fontSize: 12, color: "var(--ink-mute)" }}>
+          You can add cards after creating the deck.
+        </div>
+        {error && (
+          <div style={{
+            padding: "8px 12px", borderRadius: 10, background: "var(--paper-soft)",
+            fontSize: 11, color: "#dc2626", fontWeight: 600,
+          }}>{error}</div>
+        )}
+      </div>
+    </div>
   );
 }

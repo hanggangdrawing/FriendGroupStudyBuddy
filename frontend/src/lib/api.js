@@ -70,3 +70,16 @@ export const createTask = ({ title, status, assignee }, token) =>
 
 export const updateTask = (taskId, payload, token) =>
   request(`/tasks/${taskId}`, { method: "PATCH", body: payload, token });
+
+export const decks = (token) => request("/decks", { token });
+
+export const deck = (deckId, token) => request(`/decks/${deckId}`, { token });
+
+export const createDeck = ({ title, subtitle, color, cards }, token) =>
+  request("/decks", { method: "POST", body: { title, subtitle, color, cards }, token });
+
+export const addCard = (deckId, { question, answer }, token) =>
+  request(`/decks/${deckId}/cards`, { method: "POST", body: { question, answer }, token });
+
+export const setCardProgress = (deckId, cardId, known, token) =>
+  request(`/decks/${deckId}/cards/${cardId}/progress`, { method: "PUT", body: { known }, token });
