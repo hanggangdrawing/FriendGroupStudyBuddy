@@ -167,7 +167,7 @@ export const SEED_POLLS = RAW_POLLS.map((poll) => ({
 }));
 
 // Flashcard decks
-export const DECKS = [
+const RAW_DECKS = [
   {
     id: "d1",
     title: "Python — Basics",
@@ -219,6 +219,17 @@ export const DECKS = [
     ],
   },
 ];
+
+export const DECKS = RAW_DECKS.map((deck) => ({
+  ...deck,
+  owner: findFriend(deck.owner),
+  cards: deck.cards.map((card, i) => ({
+    id: `${deck.id}-c${i + 1}`,
+    question: card.q,
+    answer: card.a,
+    known: false,
+  })),
+}));
 
 export const findDeck = (id) => DECKS.find((d) => d.id === id) || DECKS[0];
 

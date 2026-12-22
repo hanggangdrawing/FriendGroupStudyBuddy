@@ -28,10 +28,11 @@ mobile-first React UI that also ships as an Android demo APK.
 - **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
 - **Notes** — `GET/POST /notes` and `PATCH /notes/{id}` store Markdown notes with pinned ordering and author-only editing. Notes screen lists, opens, creates, and edits notes; the Study tools count comes from the API. Offline demo still uses seed notes locally.
 - **Tasks / project board (Kanban)** — `GET/POST /tasks` and `PATCH /tasks/{id}` store tasks (`todo`/`doing`/`done`) with author and assignee (defaults to the creator; `null` unassigns). The Kanban screen loads tasks, `+` adds one, card moves persist, and the Mine filter uses the real assignee. Offline demo still uses `SEED_TASKS` locally.
+- **Flashcard decks** — `GET/POST /decks`, `GET /decks/{id}`, `POST /decks/{id}/cards`, and `PUT /decks/{id}/cards/{card_id}/progress` store shared decks, cards, and per-user known/unknown progress. The Study dashboard creates decks, the deck screen adds cards, and `Got it` / `Again` persist progress. Offline demo still uses the seed decks locally.
 
 **Still mock / local-only (`frontend/src/data/seed.js`):**
 
-- Home timeline, shared album, flashcard decks (viewing only), profile settings.
+- Home timeline, shared album, profile settings.
 - **Battle Arena** — every button is a "coming soon" alert; bots/rooms/daily/weekly challenges are not built.
 - **Study material uploads** — not built. The AI study buddy only works on notes you paste (no PDF/file ingestion).
 - **Quiz grading is server-side** — `GET /study/questions` no longer sends the answer key; the server decides correct/incorrect. Only a user's **first answer to each question** counts toward progress (enforced by a unique `(user_id, question_id)` constraint), so retaking a quiz can't inflate mastery. Trade-off: mastery reflects first tries only, and retakes are practice.
@@ -44,8 +45,8 @@ backend/
   config.py            env loading (.env.local → .env → defaults)
   database.py          SQLAlchemy engine/session
   security.py          JWT bearer dependency
-  routes/              auth.py, study.py, polls.py, chat.py, notes.py, tasks.py
-  models/              user.py, question.py, attempt.py (quiz_answers, one per user+question), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes), task.py (tasks)
+  routes/              auth.py, study.py, polls.py, chat.py, notes.py, tasks.py, decks.py
+  models/              user.py, question.py, attempt.py (quiz_answers, one per user+question), poll.py (polls, options, votes), chat.py (chat_messages), note.py (notes), task.py (tasks), deck.py (decks, cards, card_progress)
   schemas/             Pydantic request/response models
   services/ai.py       OpenAI-compatible cards/ask + local fallback
   scripts/             questions.json (50-question bank) + idempotent seed
@@ -160,6 +161,11 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `GET /tasks` | Bearer | List tasks newest-first with author and assignee |
 | `POST /tasks` | Bearer | Create a task (`title`; optional `status` `todo`/`doing`/`done`, optional `assignee` user id; defaults to you in `todo`) |
 | `PATCH /tasks/{task_id}` | Bearer | Edit a task (`title`, `status`, `assignee`; `assignee: null` unassigns) |
+| `GET /decks` | Bearer | List decks newest-first with cards and your known progress |
+| `GET /decks/{deck_id}` | Bearer | Get one deck with cards and your known progress |
+| `POST /decks` | Bearer | Create a deck (`title`; optional `subtitle`, `color`, `cards`) |
+| `POST /decks/{deck_id}/cards` | Bearer | Add a card (`question`, `answer`) |
+| `PUT /decks/{deck_id}/cards/{card_id}/progress` | Bearer | Mark a card known/unknown (`known`) |
 
 ## Android demo APK
 

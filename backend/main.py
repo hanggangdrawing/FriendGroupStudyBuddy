@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config import CORS_ORIGINS
 from backend.routes.auth import router as auth_router
 from backend.routes.chat import router as chat_router
+from backend.routes.decks import router as decks_router
 from backend.routes.notes import router as notes_router
 from backend.routes.polls import router as polls_router
 from backend.routes.study import router as study_router
@@ -29,6 +30,7 @@ app.include_router(polls_router, prefix="/polls", tags=["polls"])
 app.include_router(chat_router, prefix="/chat", tags=["chat"])
 app.include_router(notes_router, prefix="/notes", tags=["notes"])
 app.include_router(tasks_router, prefix="/tasks", tags=["tasks"])
+app.include_router(decks_router, prefix="/decks", tags=["decks"])
 
 @app.get("/", tags=["health"])
 def root():
