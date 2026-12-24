@@ -28,7 +28,7 @@ mobile-first React UI that also ships as an Android demo APK.
 - **Group chat** — `GET/POST /chat/messages` store and list group messages oldest-first with author details. Chat screen polls every 3 seconds for new messages. Offline demo still uses seed messages and local auto-replies.
 - **Notes** — `GET/POST /notes` and `PATCH /notes/{id}` store Markdown notes with pinned ordering and author-only editing. Notes screen lists, opens, creates, and edits notes; the Study tools count comes from the API. Offline demo still uses seed notes locally.
 - **Tasks / project board (Kanban)** — `GET/POST /tasks` and `PATCH /tasks/{id}` store tasks (`todo`/`doing`/`done`) with author and assignee (defaults to the creator; `null` unassigns). The Kanban screen loads tasks, `+` adds one, card moves persist, and the Mine filter uses the real assignee. Offline demo still uses `SEED_TASKS` locally.
-- **Flashcard decks** — `GET/POST /decks`, `GET /decks/{id}`, `POST /decks/{id}/cards`, and `PUT /decks/{id}/cards/{card_id}/progress` store shared decks, cards, and per-user known/unknown progress. The Study dashboard creates decks, the deck screen adds cards, and `Got it` / `Again` persist progress. Offline demo still uses the seed decks locally.
+- **Flashcard decks** — `GET/POST /decks`, `GET /decks/{id}`, `POST /decks/{id}/cards`, and `PUT /decks/{id}/cards/{card_id}/progress` store shared decks, cards, and per-user known/unknown progress. The Study dashboard creates decks, the deck screen adds cards, `Got it` / `Again` persist progress, and **Start over** on the last card clears your marks (`DELETE /decks/{id}/progress`). Offline demo still uses the seed decks locally.
 
 **Still mock / local-only (`frontend/src/data/seed.js`):**
 
@@ -166,6 +166,7 @@ If the API is unreachable, the login screen offers **Continue offline (demo)**.
 | `POST /decks` | Bearer | Create a deck (`title`; optional `subtitle`, `color`, `cards`) |
 | `POST /decks/{deck_id}/cards` | Bearer | Add a card (`question`, `answer`) |
 | `PUT /decks/{deck_id}/cards/{card_id}/progress` | Bearer | Mark a card known/unknown (`known`) |
+| `DELETE /decks/{deck_id}/progress` | Bearer | Start a deck over: clear your known/unknown marks on it (others' progress is kept) |
 
 ## Android demo APK
 

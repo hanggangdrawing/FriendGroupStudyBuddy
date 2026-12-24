@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -135,3 +135,20 @@ def set_progress(
         ).update({"known": payload.known})
         db.commit()
     return ProgressOut(card_id=card_id, known=payload.known)
+
+@router.delete("/{deck_id}/progress", status_code=204)
+def reset_progress(
+    deck_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Start a deck over: clear only this user's known/unknown marks on it."""
+    deck = _get_deck_or_404(db, deck_id)
+    card_ids = [card.id for card in deck.cards]
+    if card_ids:
+        db.query(CardProgress).filter(
+            CardProgress.user_id == current_user.id,
+            CardProgress.card_id.in_(card_ids),
+        ).delete(synchronize_session=False)
+        db.commit()
+    return Response(status_code=204)
