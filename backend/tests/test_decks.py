@@ -9,7 +9,14 @@ from sqlalchemy.orm import sessionmaker
 from backend.database import Base
 from backend.models.deck import CardProgress
 from backend.models.user import User
-from backend.routes.decks import add_card, create_deck, get_deck, list_decks, set_progress
+from backend.routes.decks import (
+    add_card,
+    create_deck,
+    get_deck,
+    list_decks,
+    reset_progress,
+    set_progress,
+)
 from backend.schemas.decks import CardCreate, DeckCreate, ProgressIn
 
 
@@ -139,6 +146,41 @@ class DecksTest(unittest.TestCase):
         with self.assertRaises(HTTPException) as missing_card:
             set_progress(first.id, 9999, ProgressIn(known=True), self.db, self.jho)
         self.assertEqual(missing_card.exception.status_code, 404)
+
+    def test_reset_clears_only_my_marks_on_that_deck(self):
+        deck = create_deck(
+            DeckCreate(title="Deck", cards=[
+                CardCreate(question="Q1", answer="A1"),
+                CardCreate(question="Q2", answer="A2"),
+            ]),
+            self.db,
+            self.jho,
+        )
+        other = create_deck(
+            DeckCreate(title="Other", cards=[CardCreate(question="Q", answer="A")]),
+            self.db,
+            self.jho,
+        )
+        for card in deck.cards:
+            set_progress(deck.id, card.id, ProgressIn(known=True), self.db, self.jho)
+        set_progress(deck.id, deck.cards[0].id, ProgressIn(known=True), self.db, self.waren)
+        set_progress(other.id, other.cards[0].id, ProgressIn(known=True), self.db, self.jho)
+
+        response = reset_progress(deck.id, self.db, self.jho)
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual([c.known for c in get_deck(deck.id, self.db, self.jho).cards], [False, False])
+        self.assertTrue(get_deck(deck.id, self.db, self.waren).cards[0].known)  # theirs kept
+        self.assertTrue(get_deck(other.id, self.db, self.jho).cards[0].known)  # other deck kept
+        self.assertEqual(self.db.query(CardProgress).count(), 2)
+
+    def test_reset_empty_deck_and_unknown_deck(self):
+        empty = create_deck(DeckCreate(title="Empty"), self.db, self.jho)
+        self.assertEqual(reset_progress(empty.id, self.db, self.jho).status_code, 204)
+
+        with self.assertRaises(HTTPException) as raised:
+            reset_progress(9999, self.db, self.jho)
+        self.assertEqual(raised.exception.status_code, 404)
 
     def test_get_unknown_deck_rejected(self):
         with self.assertRaises(HTTPException) as missing:

@@ -83,3 +83,7 @@ export const addCard = (deckId, { question, answer }, token) =>
 
 export const setCardProgress = (deckId, cardId, known, token) =>
   request(`/decks/${deckId}/cards/${cardId}/progress`, { method: "PUT", body: { known }, token });
+
+// Clears only your known/unknown marks on this deck.
+export const resetDeckProgress = (deckId, token) =>
+  request(`/decks/${deckId}/progress`, { method: "DELETE", token });

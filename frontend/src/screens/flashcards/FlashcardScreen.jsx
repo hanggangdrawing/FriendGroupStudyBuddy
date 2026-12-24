@@ -4,7 +4,7 @@ import IconButton from "../../components/ui/IconButton";
 import Icon from "../../components/ui/Icon";
 import { findDeck, findFriend, DECKS } from "../../data/seed";
 import { getStoredToken } from "../../lib/useUser";
-import { deck as fetchDeck, addCard, setCardProgress } from "../../lib/api";
+import { deck as fetchDeck, addCard, setCardProgress, resetDeckProgress } from "../../lib/api";
 
 export default function FlashcardScreen() {
   const { id } = useParams();
@@ -17,6 +17,7 @@ export default function FlashcardScreen() {
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(null);
   const [savingCard, setSavingCard] = useState(false);
+  const [startingOver, setStartingOver] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -77,6 +78,29 @@ export default function FlashcardScreen() {
   const reset = () => {
     setIdx(0);
     setFlipped(false);
+  };
+
+  // Unlike "Done" (which only goes back to card 1), this also clears your marks.
+  const startOver = async () => {
+    if (startingOver) return;
+    setError("");
+    setStartingOver(true);
+    try {
+      if (token) await resetDeckProgress(deck.id, token);
+      setDeck((prev) => {
+        const next = { ...prev, cards: prev.cards.map((c) => ({ ...c, known: false })) };
+        if (!token) {
+          const stored = DECKS.find((d) => d.id === next.id);
+          if (stored) Object.assign(stored, next);
+        }
+        return next;
+      });
+      reset();
+    } catch (err) {
+      setError(err.message || "Couldn't start over.");
+    } finally {
+      setStartingOver(false);
+    }
   };
 
   const startAdd = () => {
@@ -222,9 +246,18 @@ export default function FlashcardScreen() {
             </button>
           </>
         ) : (
-          <button onClick={reset} className="btn btn-accent" style={{ flex: 1, padding: "14px 18px" }}>
-            <Icon name="reset" size={16} /> Done · {knownCount}/{cards.length} known
-          </button>
+          <>
+            <button onClick={startOver} disabled={startingOver} className="btn" style={{
+              flex: 1, background: "var(--paper-soft)", color: "var(--ink)",
+              border: "1px solid var(--line)", padding: "14px 18px",
+              opacity: startingOver ? 0.6 : 1,
+            }}>
+              <Icon name="reset" size={16} /> {startingOver ? "Clearing…" : "Start over"}
+            </button>
+            <button onClick={reset} className="btn btn-accent" style={{ flex: 1, padding: "14px 18px" }}>
+              <Icon name="check" size={16} /> Done · {knownCount}/{cards.length}
+            </button>
+          </>
         )}
       </div>
     </div>
