@@ -252,10 +252,10 @@ export default function FlashcardScreen() {
               border: "1px solid var(--line)", padding: "14px 18px",
               opacity: startingOver ? 0.6 : 1,
             }}>
-              <Icon name="reset" size={16} /> {startingOver ? "Clearing…" : "Start over"}
+              <Icon name="reset" size={15} /> {startingOver ? "Clearing…" : "Start over"}
             </button>
             <button onClick={reset} className="btn btn-accent" style={{ flex: 1, padding: "14px 18px" }}>
-              <Icon name="check" size={16} /> Done · {knownCount}/{cards.length}
+              <Icon name="check" size={15} /> Done · {knownCount}/{cards.length}
             </button>
           </>
         )}
