@@ -50,6 +50,14 @@ export const createPoll = ({ question, options }, token) =>
 export const votePoll = (pollId, optionId, token) =>
   request(`/polls/${pollId}/vote`, { method: "POST", body: { option_id: optionId }, token });
 
+export const posts = (token) => request("/posts", { token });
+
+export const createPost = ({ title, body }, token) =>
+  request("/posts", { method: "POST", body: { title, body }, token });
+
+export const reactPost = (postId, emoji, token) =>
+  request(`/posts/${postId}/react`, { method: "POST", body: { emoji }, token });
+
 export const chatMessages = (token) => request("/chat/messages", { token });
 
 export const sendChatMessage = (text, token) =>
